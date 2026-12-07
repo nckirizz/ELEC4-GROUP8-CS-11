@@ -3,13 +3,23 @@ import tempfile
 import unittest
 
 from app import create_app
+from auth import add_user
 
 GOOD = {"date": "2026-11-02", "purok": "Purok 1", "waste_type": "recyclable", "weight_kg": 45}
 
 
 class TestApi(unittest.TestCase):
     def setUp(self):
-        self.client = create_app(os.path.join(tempfile.mkdtemp(), "t.db")).test_client()
+        db = os.path.join(tempfile.mkdtemp(), "t.db")
+        self.app = create_app(db, seed=False)
+        for role in ("officer", "collector", "enro"):
+            add_user(db, role, role.title(), role, "pw-" + role)
+        self.client = self.app.test_client()
+        self.login("collector")
+
+    def login(self, role):
+        res = self.client.post("/api/login", json={"username": role, "password": "pw-" + role})
+        self.assertEqual(res.status_code, 200)
 
     def post(self, payload=None, url="/api/collections"):
         return self.client.post(url, json=GOOD if payload is None else payload)
@@ -78,6 +88,34 @@ class TestApi(unittest.TestCase):
 
     def test_pipeline_runs_endpoint(self):
         self.assertEqual(self.client.get("/api/pipeline/runs").status_code, 200)
+
+    def test_logged_out_requests_get_401(self):
+        anon = self.app.test_client()
+        self.assertEqual(anon.get("/api/summary").status_code, 401)
+        self.assertEqual(anon.post("/api/collections", json=GOOD).status_code, 401)
+
+    def test_wrong_password_and_missing_fields(self):
+        anon = self.app.test_client()
+        self.assertEqual(anon.post("/api/login", json={"username": "enro", "password": "x"}).status_code, 401)
+        self.assertEqual(anon.post("/api/login", json={"username": "enro"}).status_code, 400)
+        self.assertEqual(anon.post("/api/login", json={"username": "nobody", "password": "x"}).status_code, 401)
+
+    def test_enro_can_read_but_not_write(self):
+        self.client.post("/api/logout")
+        self.login("enro")
+        self.assertEqual(self.client.get("/api/summary").status_code, 200)
+        self.assertEqual(self.post().status_code, 403)
+        self.assertEqual(self.post({}, "/api/violations").status_code, 403)
+
+    def test_officer_can_write(self):
+        self.client.post("/api/logout")
+        self.login("officer")
+        self.assertEqual(self.post().status_code, 201)
+
+    def test_me_and_logout(self):
+        self.assertEqual(self.client.get("/api/me").get_json()["role"], "collector")
+        self.client.post("/api/logout")
+        self.assertEqual(self.client.get("/api/me").status_code, 401)
 
 
 if __name__ == "__main__":

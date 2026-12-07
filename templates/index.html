@@ -28,10 +28,16 @@
     button { background:var(--good); color:#fff; border:0; cursor:pointer; margin-top:10px; font-weight:600; }
     .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
     .scroll { overflow-x:auto; }
+    .top { display:flex; justify-content:flex-end; align-items:center; gap:10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    button.small { width:auto; margin:0; padding:5px 12px; background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:400; }
   </style>
 </head>
 <body>
 <main>
+  <div class="top">
+    <span id="who"></span>
+    <button id="logout" class="small">Log out</button>
+  </div>
   <h1>Solid Waste Collection Log and Segregation Compliance Report</h1>
   <p class="sub">Barangay Waste Log (CS-11). Diversion rate = biodegradable + recyclable share of total weight.</p>
 
@@ -43,7 +49,7 @@
     </table></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="forms-collection">
     <h2>Add a collection</h2>
     <div class="grid">
       <div><label for="c-date">Date</label><input id="c-date" type="date"></div>
@@ -57,7 +63,7 @@
     <div class="msg" id="c-msg"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="forms-violation">
     <h2>Log a segregation violation</h2>
     <div class="grid">
       <div><label for="v-date">Date</label><input id="v-date" type="date"></div>
@@ -89,6 +95,7 @@ function esc(text) {
 
 async function getJSON(url) {
   const res = await fetch(url);
+  if (res.status === 401) { window.location = "/login"; return []; }
   return res.json();
 }
 
@@ -131,7 +138,25 @@ $("v-save").addEventListener("click", async () => {
   if (result.ok) refresh();
 });
 
-refresh();
+const ROLE_LABEL = { officer: "Barangay environment officer", collector: "Garbage collector", enro: "Municipal ENRO" };
+
+$("logout").addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST" });
+  window.location = "/login";
+});
+
+async function init() {
+  const res = await fetch("/api/me");
+  if (!res.ok) { window.location = "/login"; return; }
+  const me = await res.json();
+  $("who").textContent = me.name + " (" + (ROLE_LABEL[me.role] || me.role) + ")";
+  if (me.role === "enro") {
+    $("forms-collection").style.display = "none";
+    $("forms-violation").style.display = "none";
+  }
+  refresh();
+}
+init();
 </script>
 </body>
 </html>

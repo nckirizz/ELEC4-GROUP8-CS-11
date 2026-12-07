@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in - Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    .card { width:min(380px, 92vw); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:24px; }
+    h1 { font-size:1.2rem; margin:0 0 4px; } p { color:var(--muted); margin:0 0 16px; font-size:.9rem; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin:10px 0 3px; }
+    input, button { width:100%; padding:9px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font:inherit; }
+    button { background:var(--good); color:#fff; border:0; cursor:pointer; margin-top:16px; font-weight:600; }
+    .msg { margin-top:10px; min-height:1.2em; color:var(--bad); font-size:.9rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Barangay Waste Log</h1>
+    <p>Log in as barangay officer, garbage collector or municipal ENRO.</p>
+    <label for="username">Username</label>
+    <input id="username" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button id="go">Log in</button>
+    <div class="msg" id="msg"></div>
+  </div>
+<script>
+const $ = (id) => document.getElementById(id);
+async function login() {
+  const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: $("username").value, password: $("password").value }) });
+  const data = await res.json();
+  if (res.ok) { window.location = "/"; } else { $("msg").textContent = data.error; }
+}
+$("go").addEventListener("click", login);
+$("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+</script>
+</body>
+</html>

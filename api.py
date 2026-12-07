@@ -1,8 +1,9 @@
 """REST API under /api. Every error is JSON: {"error": "..."} with a status code."""
 from contextlib import closing
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, session
 
+from auth import login_required, roles_required, verify_password
 from database import get_connection
 from pipeline.clean import CleanStage
 from pipeline.process import ProcessStage
@@ -30,7 +31,43 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
+@api.post("/login")
+def login():
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", ""))
+    if not username or not password:
+        return _error("username and password are required", 400)
+    with closing(_db()) as conn:
+        user = conn.execute(
+            "SELECT id, username, full_name, role, password_hash FROM users WHERE username = ?",
+            (username,)).fetchone()
+    if user is None or not verify_password(user["password_hash"], password):
+        return _error("wrong username or password", 401)
+    session.clear()
+    session["user_id"] = user["id"]
+    session["role"] = user["role"]
+    session["name"] = user["full_name"]
+    return jsonify({"username": user["username"], "name": user["full_name"],
+                    "role": user["role"]}), 200
+
+
+@api.post("/logout")
+def logout():
+    session.clear()
+    return jsonify({"status": "logged out"}), 200
+
+
+@api.get("/me")
+@login_required
+def me():
+    return jsonify({"name": session["name"], "role": session["role"]}), 200
+
+
 @api.get("/puroks")
+@login_required
 def list_puroks():
     with closing(_db()) as conn:
         rows = conn.execute("SELECT id, name, barangay FROM puroks ORDER BY name").fetchall()
@@ -38,6 +75,7 @@ def list_puroks():
 
 
 @api.get("/collections")
+@login_required
 def list_collections():
     try:
         limit = int(request.args.get("limit", 100))
@@ -68,6 +106,7 @@ def list_collections():
 
 
 @api.post("/collections")
+@roles_required("collector", "officer")
 def add_collection():
     data = _json_body()
     if data is None:
@@ -91,6 +130,7 @@ def add_collection():
 
 
 @api.get("/violations")
+@login_required
 def list_violations():
     with closing(_db()) as conn:
         rows = conn.execute(
@@ -102,6 +142,7 @@ def list_violations():
 
 
 @api.post("/violations")
+@roles_required("collector", "officer")
 def add_violation():
     data = _json_body()
     if data is None:
@@ -135,6 +176,7 @@ def add_violation():
 
 
 @api.get("/summary")
+@login_required
 def summary():
     with closing(_db()) as conn:
         rows = [dict(r) for r in conn.execute(
@@ -150,6 +192,7 @@ def summary():
 
 
 @api.get("/pipeline/runs")
+@login_required
 def pipeline_runs():
     with closing(_db()) as conn:
         rows = conn.execute(

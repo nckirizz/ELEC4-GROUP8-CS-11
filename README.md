@@ -30,3 +30,20 @@ The users are:
   compliance report.
 - **Garbage collectors** - enter the collection weights and violations.
 - **Municipal ENRO** - views the reports from the barangays.
+
+## Demo accounts
+All demo accounts use the password `waste2026` (demo only).
+
+| Role | Usernames | Can do |
+|---|---|---|
+| Barangay environment officer | officer01 to officer20 | Read everything, add collections and violations |
+| Garbage collector | collector01 to collector20 | Read everything, add collections and violations |
+| Municipal ENRO | enro01 to enro20 | Read-only reports |
+
+On start, the app fills an empty database with demo data (8 puroks, routes,
+about 136 collections, 30 violations, 60 users). Set `SEED_DEMO_DATA=0` to turn this off.
+
+## Deploy on Render
+`render.yaml` holds the settings: build `pip install -r requirements.txt`,
+start `gunicorn app:app`, and a generated `SECRET_KEY`. The free plan has no
+permanent disk, so the database is rebuilt from the demo data after each restart.
