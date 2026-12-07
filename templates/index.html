@@ -4,9 +4,159 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc;
+            --good:#2f8f4e; --bad:#c2562f; --bar:#cfe7d6; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731;
+              --good:#58c47a; --bad:#e8805a; --bar:#2c4a38; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+    .sub { color:var(--muted); margin:0 0 20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+    .bar { background:var(--line); border-radius:5px; height:12px; min-width:90px; }
+    .bar > span { display:block; height:100%; border-radius:5px; background:var(--good); }
+    .compliant { color:var(--good); font-weight:600; } .needs { color:var(--bad); font-weight:600; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
+    input, select, button { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px;
+            background:var(--bg); color:var(--ink); font:inherit; }
+    button { background:var(--good); color:#fff; border:0; cursor:pointer; margin-top:10px; font-weight:600; }
+    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
+    .scroll { overflow-x:auto; }
+    .top { display:flex; justify-content:flex-end; align-items:center; gap:10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    button.small { width:auto; margin:0; padding:5px 12px; background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:400; }
+  </style>
 </head>
 <body>
+<main>
+  <div class="top">
+    <span id="who"></span>
+    <button id="logout" class="small">Log out</button>
+  </div>
   <h1>Solid Waste Collection Log and Segregation Compliance Report</h1>
-  <p>Skeleton page. Dashboard coming next.</p>
+  <p class="sub">Barangay Waste Log (CS-11). Diversion rate = biodegradable + recyclable share of total weight.</p>
+
+  <section class="card">
+    <h2>Compliance by purok</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Purok</th><th>Total kg</th><th>Diversion</th><th></th><th>Violations</th><th>Status</th></tr></thead>
+      <tbody id="summary"><tr><td colspan="6">Loading...</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="forms-collection">
+    <h2>Add a collection</h2>
+    <div class="grid">
+      <div><label for="c-date">Date</label><input id="c-date" type="date"></div>
+      <div><label for="c-purok">Purok</label><input id="c-purok" placeholder="Purok 1"></div>
+      <div><label for="c-type">Waste type</label>
+        <select id="c-type"><option>biodegradable</option><option>recyclable</option>
+        <option>residual</option><option>special</option></select></div>
+      <div><label for="c-kg">Weight (kg)</label><input id="c-kg" type="number" step="0.1" min="0"></div>
+    </div>
+    <button id="c-save">Save collection</button>
+    <div class="msg" id="c-msg"></div>
+  </section>
+
+  <section class="card" id="forms-violation">
+    <h2>Log a segregation violation</h2>
+    <div class="grid">
+      <div><label for="v-date">Date</label><input id="v-date" type="date"></div>
+      <div><label for="v-purok">Purok</label><input id="v-purok" placeholder="Purok 1"></div>
+      <div><label for="v-type">Violation</label><input id="v-type" placeholder="Mixed waste"></div>
+      <div><label for="v-desc">Notes</label><input id="v-desc"></div>
+    </div>
+    <button id="v-save">Save violation</button>
+    <div class="msg" id="v-msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent collections</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Date</th><th>Purok</th><th>Type</th><th>kg</th></tr></thead>
+      <tbody id="recent"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function esc(text) {
+  const d = document.createElement("div");
+  d.textContent = String(text);
+  return d.innerHTML;
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (res.status === 401) { window.location = "/login"; return []; }
+  return res.json();
+}
+
+async function sendJSON(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                                 body: JSON.stringify(body) });
+  return { ok: res.ok, data: await res.json() };
+}
+
+async function refresh() {
+  const [summary, recent] = await Promise.all([getJSON("/api/summary"), getJSON("/api/collections?limit=10")]);
+  $("summary").innerHTML = summary.length ? summary.map((s) =>
+    `<tr><td>${esc(s.purok)}</td><td>${esc(s.total_kg)}</td><td>${esc(s.diversion_rate)}%</td>
+     <td><div class="bar"><span style="width:${Math.min(s.diversion_rate, 100)}%"></span></div></td>
+     <td>${esc(s.violations)}</td>
+     <td class="${s.status === "compliant" ? "compliant" : "needs"}">${esc(s.status)}</td></tr>`).join("")
+    : '<tr><td colspan="6">No data yet. Add a collection below.</td></tr>';
+  $("recent").innerHTML = recent.map((r) =>
+    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td></tr>`).join("");
+}
+
+function report(el, result, okText) {
+  el.className = "msg " + (result.ok ? "ok" : "err");
+  el.textContent = result.ok ? okText : result.data.error;
+}
+
+$("c-save").addEventListener("click", async () => {
+  const result = await sendJSON("/api/collections", {
+    date: $("c-date").value, purok: $("c-purok").value,
+    waste_type: $("c-type").value, weight_kg: $("c-kg").value });
+  report($("c-msg"), result, "Collection saved.");
+  if (result.ok) refresh();
+});
+
+$("v-save").addEventListener("click", async () => {
+  const result = await sendJSON("/api/violations", {
+    recorded_on: $("v-date").value, purok: $("v-purok").value,
+    violation_type: $("v-type").value, description: $("v-desc").value });
+  report($("v-msg"), result, "Violation saved.");
+  if (result.ok) refresh();
+});
+
+const ROLE_LABEL = { officer: "Barangay environment officer", collector: "Garbage collector", enro: "Municipal ENRO" };
+
+$("logout").addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST" });
+  window.location = "/login";
+});
+
+async function init() {
+  const res = await fetch("/api/me");
+  if (!res.ok) { window.location = "/login"; return; }
+  const me = await res.json();
+  $("who").textContent = me.name + " (" + (ROLE_LABEL[me.role] || me.role) + ")";
+  if (me.role === "enro") {
+    $("forms-collection").style.display = "none";
+    $("forms-violation").style.display = "none";
+  }
+  refresh();
+}
+init();
+</script>
 </body>
 </html>
