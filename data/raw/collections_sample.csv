@@ -1,0 +1,11 @@
+date,purok,waste_type,weight_kg,collector
+2026-11-02,Purok 1,biodegradable,120.5,Juan Dela Cruz
+2026-11-02,Purok 1,recyclable,45,Juan Dela Cruz
+2026-11-02,Purok 2,residual,88.2,Juan Dela Cruz
+11/03/2026,purok 3,Special,12,Pedro Santos
+2026-11-03,Purok 3,biodegradable,-5,Pedro Santos
+2026-11-04,Purok 4,plastic,30,Pedro Santos
+2026-11-04,,recyclable,22,Pedro Santos
+2026-13-45,Purok 5,residual,40,Juan Dela Cruz
+2026-11-02,Purok 1,biodegradable,120.5,Juan Dela Cruz
+2026-11-05,Purok 2,residual,abc,Juan Dela Cruz

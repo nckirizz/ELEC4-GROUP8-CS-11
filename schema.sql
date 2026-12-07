@@ -1,0 +1,57 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('officer', 'collector', 'enro')),
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS puroks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    barangay TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    purok_id INTEGER NOT NULL REFERENCES puroks(id),
+    collection_day TEXT NOT NULL CHECK (collection_day IN
+        ('Mon','Tue','Wed','Thu','Fri','Sat','Sun')),
+    collector_id INTEGER REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    collected_on TEXT NOT NULL,
+    purok_id INTEGER NOT NULL REFERENCES puroks(id),
+    waste_type TEXT NOT NULL CHECK (waste_type IN
+        ('biodegradable','recyclable','residual','special')),
+    weight_kg REAL NOT NULL CHECK (weight_kg > 0),
+    collector_id INTEGER REFERENCES users(id),
+    route_id INTEGER REFERENCES routes(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS violations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recorded_on TEXT NOT NULL,
+    purok_id INTEGER NOT NULL REFERENCES puroks(id),
+    violation_type TEXT NOT NULL,
+    description TEXT,
+    recorded_by INTEGER REFERENCES users(id),
+    resolved INTEGER NOT NULL DEFAULT 0 CHECK (resolved IN (0, 1))
+);
+
+CREATE TABLE IF NOT EXISTS pipeline_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    stage TEXT NOT NULL,
+    status TEXT NOT NULL,
+    records_in INTEGER NOT NULL,
+    records_out INTEGER NOT NULL,
+    seconds REAL NOT NULL
+);
