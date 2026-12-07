@@ -1,0 +1,38 @@
+import unittest
+
+from pipeline.process import ProcessStage
+
+
+def row(purok="Purok 1", kind="biodegradable", kg=10.0):
+    return {"purok": purok, "waste_type": kind, "weight_kg": kg}
+
+
+class TestProcessStage(unittest.TestCase):
+    def test_diversion_rate_and_totals(self):
+        rows = [row(kind="biodegradable", kg=30), row(kind="recyclable", kg=20),
+                row(kind="residual", kg=50)]
+        out, _ = ProcessStage().process(rows)
+        self.assertEqual(out[0]["total_kg"], 100.0)
+        self.assertEqual(out[0]["diversion_rate"], 50.0)
+
+    def test_target_boundary_is_compliant(self):
+        rows = [row(kind="recyclable", kg=50), row(kind="residual", kg=50)]
+        out, _ = ProcessStage(target=50).process(rows)
+        self.assertEqual(out[0]["status"], "compliant")
+
+    def test_just_below_target_needs_improvement(self):
+        rows = [row(kind="recyclable", kg=49), row(kind="residual", kg=51)]
+        out, _ = ProcessStage(target=50).process(rows)
+        self.assertEqual(out[0]["status"], "needs improvement")
+
+    def test_one_summary_per_purok_sorted(self):
+        rows = [row("Purok 2"), row("Purok 1"), row("Purok 2")]
+        out, _ = ProcessStage().process(rows)
+        self.assertEqual([s["purok"] for s in out], ["Purok 1", "Purok 2"])
+
+    def test_empty_input(self):
+        self.assertEqual(ProcessStage().process([]), ([], []))
+
+
+if __name__ == "__main__":
+    unittest.main()
