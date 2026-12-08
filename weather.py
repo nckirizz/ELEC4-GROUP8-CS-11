@@ -6,6 +6,7 @@ The weather is a nice-to-have, so a failure here must never break the dashboard:
   - if Open-Meteo fails, the last good answer is reused (marked stale),
   - if there is no earlier answer, a friendly message is returned instead of an error.
 """
+import logging
 import os
 import time
 
@@ -30,6 +31,7 @@ _CODES = {0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy", 45: "F
           65: "Heavy rain", 80: "Rain showers", 81: "Rain showers", 82: "Heavy showers",
           95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm"}
 
+log = logging.getLogger(__name__)
 _cache = {"data": None, "at": 0.0}
 
 
@@ -66,7 +68,8 @@ def get_forecast(now=None):
         return {"available": True, "place": PLACE, "stale": False, "days": _cache["data"]}
     try:
         days = _fetch()
-    except DataSourceError:
+    except DataSourceError as exc:
+        log.warning("weather unavailable: %s", exc)   # shows in the Render logs
         if _cache["data"] is not None:
             return {"available": True, "place": PLACE, "stale": True, "days": _cache["data"]}
         return {"available": False, "message": FRIENDLY_MESSAGE}
