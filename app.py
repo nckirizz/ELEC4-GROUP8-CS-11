@@ -1,5 +1,7 @@
 """Flask app: login, the dashboard page and the REST API (see api.py)."""
+import json
 import os
+from pathlib import Path
 
 from flask import Flask, jsonify, redirect, render_template, session
 
@@ -36,6 +38,15 @@ def create_app(db_path=None, seed=None):
         if "user_id" not in session:
             return redirect("/login")
         return render_template("pipeline.html")
+
+    @app.get("/compare")
+    def compare_page():
+        results_file = Path(__file__).with_name("static") / "compare" / "results.json"
+        try:
+            results = json.loads(results_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            results = None                       # page explains that results are missing
+        return render_template("compare.html", results=results)
 
     @app.get("/report")
     def report_page():

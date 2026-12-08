@@ -13,8 +13,8 @@
     main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
     h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
     .sub { color:var(--muted); margin:0 0 16px; }
-    .top { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top nav { margin-right:auto; display:flex; gap:16px; }
+    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
     .top a { color:var(--good); text-decoration:none; font-weight:600; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
     .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; }
@@ -35,7 +35,7 @@
 <body>
 <main>
   <div class="top">
-    <nav><a href="/">Dashboard</a><a href="/report">Monthly report</a></nav>
+    <nav><a href="/">Dashboard</a><a href="/report">Monthly report</a><a href="/compare">Compare</a></nav>
     <span id="who"></span>
   </div>
   <h1>Data pipeline</h1>

@@ -24,6 +24,12 @@ class TestApp(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"Log in", res.data)
 
+    def test_compare_page_is_public_and_shows_results(self):
+        res = self.client.get("/compare")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"AI slop vs. engineered", res.data)
+        self.assertIn(b"slop-desktop.png", res.data)
+
 
 if __name__ == "__main__":
     unittest.main()
