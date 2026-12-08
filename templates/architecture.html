@@ -40,10 +40,11 @@
     .hint { color:var(--muted); font-size:.85rem; }
     @media (max-width:560px) { .arrow { display:none; } }
   </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{% include "_nav.html" %}
 <main>
-  <div class="top"><a href="/">Dashboard</a><a href="/routes">Routes</a><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a></div>
   <h1>System architecture</h1>
   <p class="sub">How the Barangay Solid Waste Collection Log is put together, and which parts really exist today.</p>
 

@@ -32,13 +32,11 @@
     .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
     td:first-child { white-space:nowrap; } [hidden] { display:none !important; } .actcol { white-space:nowrap; }
   </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{% include "_nav.html" %}
 <main>
-  <div class="top">
-    <nav><a href="/">Dashboard</a><a href="/routes">Routes</a><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a></nav>
-    <span id="who"></span>
-  </div>
   <h1>Collection routes and schedule</h1>
   <p class="sub">Which purok is collected on which day, by whom, and the streets along the way. Collectors see their own routes first.</p>
 
