@@ -51,3 +51,20 @@ class TestApp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_routes_page_needs_login(self):
+        res = self.client.get("/routes")
+        self.assertEqual(res.status_code, 302)
+        self.assertTrue(res.headers["Location"].endswith("/login"))
+
+    def test_routes_page_renders_for_a_collector(self):
+        db = os.path.join(tempfile.mkdtemp(), "r.db")
+        from auth import add_user
+        app = create_app(db, seed=False)
+        add_user(db, "col", "Col", "collector", "pw-collector")
+        c = app.test_client()
+        c.post("/api/login", json={"username": "col", "password": "pw-collector"})
+        res = c.get("/routes")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Collection routes and schedule", res.data)
+

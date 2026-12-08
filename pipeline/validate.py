@@ -28,7 +28,7 @@ class Rule:
 
 
 class RequiredRule(Rule):
-    REQUIRED = ("date", "barangay", "waste_type", "weight_kg")
+    REQUIRED = ("date", "barangay", "purok", "waste_type", "weight_kg")
 
     def check(self, row):
         for name in self.REQUIRED:

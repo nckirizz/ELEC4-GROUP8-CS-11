@@ -46,7 +46,7 @@
 <body>
 <main>
   <div class="top">
-    <nav><a href="/">Dashboard</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a></nav>
+    <nav><a href="/">Dashboard</a><a href="/routes">Routes</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a></nav>
     <span id="who"></span>
   </div>
   <h1>Monthly compliance report</h1>
@@ -128,14 +128,19 @@ function render(data) {
     <div class="cards">
       <div class="stat"><b>${kg(t.total_kg)} kg</b><span>Total collected</span></div>
       <div class="stat"><b>${t.diversion_rate}%</b><span>Diversion rate (target ${data.target}%)</span></div>
-      <div class="stat"><b>${t.compliant_barangays} of ${t.barangays}</b><span>Barangays compliant</span></div>
+      <div class="stat"><b>${data.barangays.filter((b) => b.status === "compliant").length} of ${t.barangays}</b><span>Barangays compliant</span></div>
+      <div class="stat"><b>${t.compliant_puroks} of ${t.puroks}</b><span>Puroks compliant</span></div>
       <div class="stat"><b>${t.violations}</b><span>Segregation violations</span></div>
     </div>
     <section class="card"><h2>Kilograms collected per barangay</h2>${stackedChart(data.barangays)}<div class="legend">${legend}</div></section>
     <section class="card"><h2>Diversion rate per barangay</h2>${rateChart(data.barangays, data.target)}</section>
-    <section class="card"><h2>Details</h2><div class="scroll"><table>
+    <section class="card"><h2>Details per barangay</h2><div class="scroll"><table>
       <thead><tr><th>Barangay</th><th>Total kg</th><th>Diversion</th><th>Violations</th><th>Status</th></tr></thead>
       <tbody>${data.barangays.map((p) => `<tr><td>${esc(p.barangay)}</td><td>${kg(p.total_kg)}</td><td>${p.diversion_rate}%</td><td>${p.violations}</td><td class="${p.status === "compliant" ? "compliant" : "needs"}">${esc(p.status)}</td></tr>`).join("")}</tbody>
+    </table></div></section>
+    <section class="card"><h2>Details per purok</h2><div class="scroll"><table>
+      <thead><tr><th>Barangay</th><th>Purok</th><th>Total kg</th><th>Diversion</th><th>Violations</th><th>Status</th></tr></thead>
+      <tbody>${data.puroks.map((p) => `<tr><td>${esc(p.barangay)}</td><td>${esc(p.purok)}</td><td>${kg(p.total_kg)}</td><td>${p.diversion_rate}%</td><td>${p.violations}</td><td class="${p.status === "compliant" ? "compliant" : "needs"}">${esc(p.status)}</td></tr>`).join("")}</tbody>
     </table></div></section>
     <section class="card"><h2>Violations by type</h2>${data.violation_types.length
       ? `<table><tbody>${data.violation_types.map((v) => `<tr><td>${esc(v.type)}</td><td>${v.count}</td></tr>`).join("")}</tbody></table>`

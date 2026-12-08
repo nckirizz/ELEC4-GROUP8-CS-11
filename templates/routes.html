@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Routes - Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
+    .top a { color:var(--good); text-decoration:none; font-weight:600; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
+    .scroll { overflow-x:auto; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
+    input, select, button { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font:inherit; }
+    button { cursor:pointer; } button.primary { background:var(--good); color:#fff; border:0; font-weight:600; margin-top:10px; }
+    button.small { width:auto; padding:4px 10px; margin-right:4px; background:var(--card); }
+    button.danger { color:var(--bad); border-color:var(--bad); }
+    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
+    dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; width:min(440px,92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.5); }
+    .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
+    td:first-child { white-space:nowrap; } [hidden] { display:none !important; } .actcol { white-space:nowrap; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <nav><a href="/">Dashboard</a><a href="/routes">Routes</a><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a></nav>
+    <span id="who"></span>
+  </div>
+  <h1>Collection routes and schedule</h1>
+  <p class="sub">Which purok is collected on which day, by whom, and the streets along the way. Collectors see their own routes first.</p>
+
+  <section class="card" id="mine-card" hidden>
+    <h2>My routes</h2>
+    <div class="scroll"><table><thead><tr><th>Day</th><th>Area</th><th>Route</th><th>Stops</th></tr></thead><tbody id="mine"></tbody></table></div>
+  </section>
+
+  <section class="card officer-only" id="add-card" hidden>
+    <h2>Add a route</h2>
+    <div class="grid">
+      <div><label for="r-name">Route name</label><input id="r-name" maxlength="40" placeholder="Route A"></div>
+      <div><label for="r-barangay">Barangay</label><select id="r-barangay"></select></div>
+      <div><label for="r-purok">Purok</label><select id="r-purok"></select></div>
+      <div><label for="r-day">Day</label><select id="r-day"></select></div>
+      <div><label for="r-collector">Collector</label><select id="r-collector"></select></div>
+    </div>
+    <label for="r-stops" style="margin-top:10px">Stops (streets, in order)</label>
+    <input id="r-stops" maxlength="200" placeholder="Rizal St, Mabini St, Market Rd">
+    <button class="primary" id="r-save">Save route</button>
+    <div class="msg" id="r-msg" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>All routes <span class="sub" id="count"></span></h2>
+    <div class="grid" style="margin-bottom:10px">
+      <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
+      <div><label for="f-day">Day</label><select id="f-day"></select></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Day</th><th>Barangay</th><th>Purok</th><th>Route</th><th>Collector</th><th>Stops</th><th class="actcol">Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7">Loading...</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <dialog id="dlg">
+    <h2>Edit route</h2>
+    <label for="e-name">Route name</label><input id="e-name" maxlength="40">
+    <label for="e-barangay">Barangay</label><select id="e-barangay"></select>
+    <label for="e-purok">Purok</label><select id="e-purok"></select>
+    <label for="e-day">Day</label><select id="e-day"></select>
+    <label for="e-collector">Collector</label><select id="e-collector"></select>
+    <label for="e-stops">Stops</label><input id="e-stops" maxlength="200">
+    <div class="msg err" id="e-msg" role="alert"></div>
+    <div class="row"><button class="primary" id="e-save">Save</button><button id="e-cancel">Cancel</button></div>
+  </dialog>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+let ME = null, ROUTES = [], PUROKS = [], COLLECTORS = [], editId = null;
+
+async function call(method, url, body) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  let data = null; try { data = await res.json(); } catch (e) {}
+  if (res.status === 401) window.location = "/login";
+  return { ok: res.ok, data };
+}
+
+function barangays() { return [...new Set(PUROKS.map((p) => p.barangay))].sort(); }
+function linkAreas(bId, pId, b, p) {
+  const bs = $(bId), ps = $(pId);
+  bs.innerHTML = barangays().map((n) => `<option>${esc(n)}</option>`).join("");
+  if (b) bs.value = b;
+  const fill = (pick) => { ps.innerHTML = PUROKS.filter((x) => x.barangay === bs.value).map((x) => `<option>${esc(x.name)}</option>`).join(""); if (pick) ps.value = pick; };
+  bs.onchange = () => fill(); fill(p);
+}
+function fillCollectors(id, chosen) {
+  $(id).innerHTML = '<option value="">(unassigned)</option>' + COLLECTORS.map((c) => `<option value="${c.id}">${esc(c.full_name)}</option>`).join("");
+  $(id).value = chosen == null ? "" : String(chosen);
+}
+const dayOptions = (id, all) => { $(id).innerHTML = (all ? '<option value="">All days</option>' : "") + DAYS.map((d) => `<option>${d}</option>`).join(""); };
+
+function draw() {
+  const b = $("f-barangay").value, d = $("f-day").value, officer = ME.role === "officer";
+  const shown = ROUTES.filter((r) => (!b || r.barangay === b) && (!d || r.day === d));
+  $("count").textContent = "(" + shown.length + " of " + ROUTES.length + ")";
+  $("rows").innerHTML = shown.length ? shown.map((r) =>
+    `<tr><td>${esc(r.day)}</td><td>${esc(r.barangay)}</td><td>${esc(r.purok)}</td><td>${esc(r.name)}</td><td>${esc(r.collector || "unassigned")}</td><td>${esc(r.stops)}</td>
+     ${officer ? `<td class="actcol"><button class="small" data-edit="${r.id}">Edit</button><button class="small danger" data-del="${r.id}">Delete</button></td>` : ""}</tr>`).join("")
+    : '<tr><td colspan="7">No routes match.</td></tr>';
+}
+
+async function load() {
+  ROUTES = (await call("GET", "/api/routes")).data || [];
+  const mine = ROUTES.filter((r) => r.collector_id === ME.id);
+  $("mine-card").hidden = ME.role !== "collector";
+  $("mine").innerHTML = mine.length ? mine.map((r) => `<tr><td>${esc(r.day)}</td><td>${esc(r.barangay)}, ${esc(r.purok)}</td><td>${esc(r.name)}</td><td>${esc(r.stops)}</td></tr>`).join("")
+    : '<tr><td colspan="4">No routes assigned to you yet.</td></tr>';
+  draw();
+}
+
+async function init() {
+  const me = await call("GET", "/api/me"); if (!me.ok) return;
+  ME = me.data; $("who").textContent = ME.name;
+  const officer = ME.role === "officer";
+  if (!officer) document.querySelectorAll(".actcol").forEach((e) => e.remove());
+  PUROKS = (await call("GET", "/api/puroks")).data || [];
+  if (officer) {
+    $("add-card").hidden = false;
+    COLLECTORS = ((await call("GET", "/api/users")).data || []).filter((u) => u.role === "collector");
+    linkAreas("r-barangay", "r-purok"); dayOptions("r-day"); fillCollectors("r-collector");
+  }
+  $("f-barangay").innerHTML = '<option value="">All barangays</option>' + barangays().map((n) => `<option>${esc(n)}</option>`).join("");
+  dayOptions("f-day", true);
+  $("f-barangay").onchange = draw; $("f-day").onchange = draw;
+  await load();
+}
+
+const payload = (p) => ({ name: $(p + "-name").value, barangay: $(p + "-barangay").value, purok: $(p + "-purok").value,
+  day: $(p + "-day").value, stops: $(p + "-stops").value, collector_id: $(p + "-collector").value ? Number($(p + "-collector").value) : null });
+
+$("r-save").onclick = async () => {
+  const r = await call("POST", "/api/routes", payload("r"));
+  $("r-msg").className = "msg " + (r.ok ? "ok" : "err");
+  $("r-msg").textContent = r.ok ? "Route saved." : r.data.error;
+  if (r.ok) { $("r-name").value = ""; $("r-stops").value = ""; load(); }
+};
+
+document.addEventListener("click", async (ev) => {
+  const e = ev.target.dataset.edit, d = ev.target.dataset.del;
+  if (e) {
+    const r = ROUTES.find((x) => x.id === Number(e)); editId = r.id;
+    $("e-name").value = r.name; linkAreas("e-barangay", "e-purok", r.barangay, r.purok);
+    dayOptions("e-day"); $("e-day").value = r.day; fillCollectors("e-collector", r.collector_id);
+    $("e-stops").value = r.stops; $("e-msg").textContent = ""; $("dlg").showModal();
+  }
+  if (d && confirm("Delete this route?")) { await call("DELETE", "/api/routes/" + d); load(); }
+});
+$("e-cancel").onclick = () => $("dlg").close();
+$("e-save").onclick = async () => {
+  const r = await call("PUT", "/api/routes/" + editId, payload("e"));
+  if (r.ok) { $("dlg").close(); load(); } else $("e-msg").textContent = r.data.error;
+};
+init();
+</script>
+</body>
+</html>

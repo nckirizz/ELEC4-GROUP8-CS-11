@@ -4,7 +4,7 @@ import csv
 from pipeline.base import PipelineStage
 from pipeline.exceptions import DataSourceError
 
-REQUIRED_COLUMNS = {"date", "barangay", "waste_type", "weight_kg"}
+REQUIRED_COLUMNS = {"date", "barangay", "purok", "waste_type", "weight_kg"}
 MAX_ROWS = 2000
 
 

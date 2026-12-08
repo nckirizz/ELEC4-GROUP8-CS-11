@@ -58,6 +58,12 @@ def create_app(db_path=None, seed=None):
             return redirect("/login")
         return render_template("report.html")
 
+    @app.get("/routes")
+    def routes_page():
+        if "user_id" not in session:
+            return redirect("/login")
+        return render_template("routes.html")
+
     @app.get("/users")
     def users_page():
         if "user_id" not in session:

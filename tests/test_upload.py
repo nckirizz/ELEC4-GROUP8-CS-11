@@ -8,8 +8,8 @@ from auth import add_user
 from pipeline.acquire import AcquireStage, MAX_ROWS
 from pipeline.exceptions import DataSourceError
 
-HEADER = "date,barangay,waste_type,weight_kg,collector\n"
-GOOD_ROW = "2026-11-02,Poblacion,recyclable,45,A\n"
+HEADER = "date,barangay,purok,waste_type,weight_kg,collector\n"
+GOOD_ROW = "2026-11-02,Poblacion,Purok 1,recyclable,45,A\n"
 
 
 def upload(client, text, name="notebook.csv"):
@@ -40,7 +40,7 @@ class TestUpload(unittest.TestCase):
         self.assertEqual(len(rows), 1)
 
     def test_bad_rows_are_rejected_with_reasons_and_row_numbers(self):
-        text = HEADER + GOOD_ROW + "2026-11-03,Poblacion,glass,5,A\n2026-11-03,Pangapisan North,recyclable,-1,A\n"
+        text = HEADER + GOOD_ROW + "2026-11-03,Poblacion,Purok 1,glass,5,A\n2026-11-03,Pangapisan North,Purok 1,recyclable,-1,A\n"
         body = upload(self.client, text).get_json()
         self.assertEqual(body["saved"], 1)
         self.assertEqual(body["rejected_total"], 2)
@@ -83,12 +83,12 @@ class TestUpload(unittest.TestCase):
         self.assertIn("too large", res.get_json()["error"])
 
     def test_header_case_bom_and_extra_columns_are_tolerated(self):
-        text = "\ufeffDate, Barangay ,WASTE_TYPE,weight_kg,notes\n2026-11-02,Poblacion,recyclable,45,hello\n"
+        text = "\ufeffDate, Barangay ,Purok,WASTE_TYPE,weight_kg,notes\n2026-11-02,Poblacion,Purok 1,recyclable,45,hello\n"
         body = upload(self.client, text).get_json()
         self.assertEqual(body["saved"], 1)
 
     def test_run_history_and_reject_details(self):
-        body = upload(self.client, HEADER + GOOD_ROW + "2026-11-03,,recyclable,5,A\n").get_json()
+        body = upload(self.client, HEADER + GOOD_ROW + "2026-11-03,,Purok 1,recyclable,5,A\n").get_json()
         runs = self.client.get("/api/pipeline/runs").get_json()
         self.assertEqual(runs[0]["run_id"], body["run_id"])
         self.assertEqual(runs[0]["source"], "notebook.csv")

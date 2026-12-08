@@ -1,9 +1,9 @@
-date,barangay,waste_type,weight_kg,collector
-2026-11-14,Pangapisan North,recyclable,44,Collector 1
-2026-11-14,Maniboc,biodegradable,81.3,Collector 1
-11/15/2026,Baay,residual,66,Collector 2
-2026-11-15,tonton,Special,5.5,Collector 2
-2026-11-14,Libsong East,glass,20,Collector 1
-2026-11-15,Poblacion,biodegradable,-3,Collector 2
-2026-11-15,,recyclable,10,Collector 2
-2026-11-14,Pangapisan North,recyclable,44,Collector 1
+date,barangay,purok,waste_type,weight_kg,collector
+2026-11-14,Pangapisan North,Purok 1,recyclable,44,Collector 1
+2026-11-14,Maniboc,Purok 1,biodegradable,81.3,Collector 1
+11/15/2026,Maniboc,Purok 2,residual,66,Collector 2
+2026-11-15,Pangapisan North,purok 2,Special,5.5,Collector 2
+2026-11-14,Libsong East,Purok 1,glass,20,Collector 1
+2026-11-15,Poblacion,Purok 1,biodegradable,-3,Collector 2
+2026-11-15,,Purok 1,recyclable,10,Collector 2
+2026-11-14,Pangapisan North,Purok 1,recyclable,44,Collector 1

@@ -15,7 +15,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GOOD = {"date": "2026-11-02", "barangay": "Poblacion", "waste_type": "recyclable", "weight_kg": 45}
+GOOD = {"date": "2026-11-02", "barangay": "Poblacion", "purok": "Purok 1", "waste_type": "recyclable", "weight_kg": 45}
 ACCEPTED = (200, 201, 302, 303)
 
 # Which group each check belongs to (used for the comparison table)
@@ -104,7 +104,7 @@ class Contract:
 
     def test_apostrophe_in_text_is_stored_safely(self):
         """Text with an apostrophe (O'Brien Street) never crashes the server or the database"""
-        res = self.post({**GOOD, "barangay": "O'Brien Street"})
+        res = self.post({**GOOD, "barangay": "O'Brien Street", "purok": "Purok 1"})
         self.assertLess(res.status, 500)                       # rejected or accepted, never a crash
         self.assertIn(self.post(GOOD).status, ACCEPTED)         # and the next valid record still saves
         self.assertGreaterEqual(self.count(), 1)

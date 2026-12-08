@@ -11,7 +11,7 @@ from pathlib import Path
 from itertools import product
 
 from auth import hash_password
-from database import BARANGAYS, MUNICIPALITY, get_connection
+from database import get_connection
 
 DEMO_PASSWORD = "waste2026"
 USERS_PER_ROLE = 20
@@ -31,6 +31,9 @@ WEIGHT_RANGE = {"biodegradable": (90, 160), "recyclable": (25, 70),
                 "residual": (60, 130), "special": (2, 15)}
 VIOLATIONS = ["Mixed waste", "Unsegregated biodegradable", "Residual in recyclable bin",
               "Improper container", "Burning of waste", "Illegal dumping"]
+STREETS = ["Rizal Street", "Mabini Street", "Bonifacio Street", "Mayor Street", "Quezon Avenue",
+           "Burgos Street", "Luna Street", "Del Pilar Street", "Aguinaldo Street", "Roxas Street",
+           "Magsaysay Street", "Osmena Street", "Laurel Street", "Recto Street"]   # sample names
 NOTES = ["Reminded household", "First warning", "Repeat violation", "Reported by collector", ""]
 
 
@@ -68,34 +71,32 @@ def _seed_all(conn):
                 (f"{role}{n + 1:02d}", f"{first} {last}", role, shared_hash))
             ids[role].append(cur.lastrowid)
 
-    barangay_ids = []
-    for name in BARANGAYS:
-        conn.execute("INSERT OR IGNORE INTO barangays (name, municipality) VALUES (?, ?)",
-                     (name, MUNICIPALITY))
-        barangay_ids.append(conn.execute("SELECT id FROM barangays WHERE name = ?",
-                                         (name,)).fetchone()[0])
+    # Puroks come from database.init_db (Purok 1 to 8 in each of the four sample barangays).
+    purok_ids = [r["id"] for r in conn.execute(
+        "SELECT p.id FROM puroks p JOIN barangays b ON b.id = p.barangay_id ORDER BY b.name, p.id")]
 
-    # One collection route per barangay. Days rotate Mon to Sat; each of the 20 collectors
-    # covers one or two routes.
+    # One collection route per purok. Days rotate Mon to Sat; each of the 20 collectors covers
+    # one or two routes. A route lists the streets the collector passes (sample street names).
     routes = []
-    for i, barangay_id in enumerate(barangay_ids):
+    for i, purok_id in enumerate(purok_ids):
         day = ROUTE_DAYS[i % len(ROUTE_DAYS)]
         collector_id = ids["collector"][i % USERS_PER_ROLE]
+        stops = "; ".join(STREETS[(i * 3 + k) % len(STREETS)] for k in range(3))
         cur = conn.execute(
-            "INSERT INTO routes (name, barangay_id, collection_day, collector_id) "
-            "VALUES (?, ?, ?, ?)",
-            (f"Route {i + 1}", barangay_id, day, collector_id))
-        routes.append((cur.lastrowid, barangay_id, day, collector_id))
+            "INSERT INTO routes (name, purok_id, stops, collection_day, collector_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (f"Route {i + 1}", purok_id, stops, day, collector_id))
+        routes.append((cur.lastrowid, purok_id, day, collector_id))
 
-    # How well each barangay segregates: above 1 means more compostable/recyclable waste.
-    discipline = {bid: rng.uniform(0.55, 1.45) for bid in barangay_ids}
+    # How well each purok segregates: above 1 means more compostable/recyclable waste.
+    discipline = {pid: rng.uniform(0.55, 1.45) for pid in purok_ids}
 
     start = date(2026, 11, 1)
     november = [start + timedelta(days=d) for d in range(30)]
-    for route_id, barangay_id, day, collector_id in routes:
+    for route_id, purok_id, day, collector_id in routes:
         for when in (d for d in november if d.weekday() == WEEKDAY[day]):
             for kind, (low, high) in WEIGHT_RANGE.items():
-                factor = discipline[barangay_id]
+                factor = discipline[purok_id]
                 if kind in ("biodegradable", "recyclable"):
                     scale = factor
                 elif kind == "residual":
@@ -105,15 +106,15 @@ def _seed_all(conn):
                 kg = round(rng.uniform(low, high) * scale, 1)
                 conn.execute(
                     "INSERT INTO collections "
-                    "(collected_on, barangay_id, waste_type, weight_kg, collector_id, route_id) "
+                    "(collected_on, purok_id, waste_type, weight_kg, collector_id, route_id) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                    (when.isoformat(), barangay_id, kind, kg, collector_id, route_id))
+                    (when.isoformat(), purok_id, kind, kg, collector_id, route_id))
 
     for _ in range(VIOLATION_COUNT):
         when = rng.choice(november)
         conn.execute(
             "INSERT INTO violations "
-            "(recorded_on, barangay_id, violation_type, description, recorded_by, resolved) "
+            "(recorded_on, purok_id, violation_type, description, recorded_by, resolved) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (when.isoformat(), rng.choice(barangay_ids), rng.choice(VIOLATIONS),
+            (when.isoformat(), rng.choice(purok_ids), rng.choice(VIOLATIONS),
              rng.choice(NOTES), rng.choice(ids["officer"]), int(rng.random() < 0.4)))

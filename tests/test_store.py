@@ -9,7 +9,7 @@ from pipeline.store import StoreStage
 
 
 def row(**over):
-    base = {"_row": 2, "date": "2026-11-02", "barangay": "Poblacion",
+    base = {"_row": 2, "date": "2026-11-02", "barangay": "Poblacion", "purok": "Purok 1",
             "waste_type": "recyclable", "weight_kg": 45.0}
     base.update(over)
     return base
@@ -27,7 +27,7 @@ class TestStoreStage(unittest.TestCase):
     def test_unknown_barangay_is_rejected_with_a_reason_and_not_created(self):
         kept, rejected = StoreStage(self.db).process([row(barangay="Atlantis")])
         self.assertEqual(kept, [])
-        self.assertEqual(rejected[0]["reason"], "unknown barangay: Atlantis")
+        self.assertEqual(rejected[0]["reason"], "unknown purok: Atlantis / Purok 1")
         self.assertEqual(self.count("collections"), 0)
         self.assertEqual(self.count("barangays"), 32)
 

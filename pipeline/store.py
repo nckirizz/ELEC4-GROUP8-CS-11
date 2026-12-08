@@ -15,10 +15,12 @@ class StoreStage(PipelineStage):
     def __init__(self, db_path=None):
         self.db_path = db_path
 
-    def _barangay_id(self, conn, name):
-        """Return the id of a known barangay, or None. Only the barangays loaded from the
-        official list are accepted, so a typo can never create a new area by accident."""
-        row = conn.execute("SELECT id FROM barangays WHERE name = ?", (name,)).fetchone()
+    def _purok_id(self, conn, barangay, purok):
+        """Return the id of a known purok, or None. Only puroks that exist under a barangay are
+        accepted, so a typo can never create a new area by accident."""
+        row = conn.execute(
+            "SELECT p.id FROM puroks p JOIN barangays b ON b.id = p.barangay_id "
+            "WHERE b.name = ? AND p.name = ?", (barangay, purok)).fetchone()
         return row["id"] if row else None
 
     def process(self, records):
@@ -26,22 +28,22 @@ class StoreStage(PipelineStage):
         try:
             with closing(get_connection(self.db_path)) as conn:
                 for row in records:
-                    barangay_id = self._barangay_id(conn, row["barangay"])
-                    if barangay_id is None:
+                    purok_id = self._purok_id(conn, row["barangay"], row["purok"])
+                    if purok_id is None:
                         rejected.append({"row": row.get("_row"),
-                                         "reason": f"unknown barangay: {row['barangay']}"})
+                                         "reason": f"unknown purok: {row['barangay']} / {row['purok']}"})
                         continue
                     exists = conn.execute(
                         "SELECT 1 FROM collections "
-                        "WHERE collected_on = ? AND barangay_id = ? AND waste_type = ?",
-                        (row["date"], barangay_id, row["waste_type"])).fetchone()
+                        "WHERE collected_on = ? AND purok_id = ? AND waste_type = ?",
+                        (row["date"], purok_id, row["waste_type"])).fetchone()
                     if exists:
                         rejected.append({"row": row.get("_row"), "reason": "already stored"})
                         continue
                     conn.execute(
-                        "INSERT INTO collections (collected_on, barangay_id, waste_type, weight_kg) "
+                        "INSERT INTO collections (collected_on, purok_id, waste_type, weight_kg) "
                         "VALUES (?, ?, ?, ?)",
-                        (row["date"], barangay_id, row["waste_type"], row["weight_kg"]))
+                        (row["date"], purok_id, row["waste_type"], row["weight_kg"]))
                     kept.append(row)
                 conn.commit()
         except sqlite3.Error as exc:

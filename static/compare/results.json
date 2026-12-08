@@ -102,8 +102,8 @@
     },
     "engineered": {
       "files": 14,
-      "lines": 1058,
-      "tests": 118
+      "lines": 1256,
+      "tests": 127
     }
   },
   "ui": {
@@ -124,14 +124,14 @@
     "engineered": {
       "desktop": {
         "overflow_px": 0,
-        "inputs": 8,
-        "labelled": 8,
+        "inputs": 14,
+        "labelled": 14,
         "viewport_meta": true
       },
       "phone": {
         "overflow_px": 0,
-        "inputs": 8,
-        "labelled": 8,
+        "inputs": 14,
+        "labelled": 14,
         "viewport_meta": true
       }
     }
@@ -140,7 +140,7 @@
     {
       "area": "Code structure",
       "slop": "1 file, 48 lines. Page markup, SQL and request handling are mixed in two functions.",
-      "engineered": "14 Python files, 1058 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
+      "engineered": "14 Python files, 1256 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
     },
     {
       "area": "Readability",
@@ -165,7 +165,7 @@
     {
       "area": "Accessibility",
       "slop": "0 of 4 form fields have a label (placeholders only). Text is light grey on white.",
-      "engineered": "8 of 8 form fields have a label. Text colors follow the light or dark setting."
+      "engineered": "14 of 14 form fields have a label. Text colors follow the light or dark setting."
     },
     {
       "area": "Responsiveness",
@@ -180,7 +180,7 @@
     {
       "area": "Tests",
       "slop": "0 tests. Passes 1 of 13 shared checks.",
-      "engineered": "118 unit tests in the project. Passes 13 of 13 shared checks."
+      "engineered": "127 unit tests in the project. Passes 13 of 13 shared checks."
     },
     {
       "area": "Documentation",

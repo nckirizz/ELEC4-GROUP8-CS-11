@@ -5,8 +5,8 @@ import unittest
 from app import create_app
 from auth import add_user
 
-GOOD = {"date": "2026-11-02", "barangay": "Poblacion", "waste_type": "recyclable", "weight_kg": 45}
-VIOLATION = {"recorded_on": "2026-11-03", "barangay": "Poblacion", "violation_type": "Mixed waste",
+GOOD = {"date": "2026-11-02", "barangay": "Poblacion", "purok": "Purok 1", "waste_type": "recyclable", "weight_kg": 45}
+VIOLATION = {"recorded_on": "2026-11-03", "barangay": "Poblacion", "purok": "Purok 1", "violation_type": "Mixed waste",
              "description": "Plastic in the wet bin"}
 
 
@@ -52,14 +52,14 @@ class TestCollectionEditDelete(Base):
     def test_edit_unknown_id_is_404_and_unknown_barangay_is_400(self):
         self.login("officer")
         self.assertEqual(self.client.put("/api/collections/9999", json=GOOD).status_code, 404)
-        res = self.client.put(f"/api/collections/{self.id}", json={**GOOD, "barangay": "Nowhere"})
+        res = self.client.put(f"/api/collections/{self.id}", json={**GOOD, "barangay": "Nowhere", "purok": "Purok 1"})
         self.assertEqual(res.status_code, 400)
 
     def test_edit_into_an_existing_record_is_409(self):
         self.login("officer")
         other = [r for r in self.client.get("/api/collections").get_json() if r["id"] != self.id][0]
         res = self.client.put(f"/api/collections/{self.id}",
-                              json={"date": other["collected_on"], "barangay": other["barangay"],
+                              json={"date": other["collected_on"], "barangay": other["barangay"], "purok": other["purok"],
                                     "waste_type": other["waste_type"], "weight_kg": 10})
         self.assertEqual(res.status_code, 409)
 

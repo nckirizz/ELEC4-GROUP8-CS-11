@@ -1,6 +1,7 @@
 """REST API under /api. Every error is JSON: {"error": "..."} with a status code."""
 import io
 import re
+import sqlite3
 import uuid
 from contextlib import closing
 
@@ -23,6 +24,18 @@ USERNAME_RE = re.compile(r"^[a-z0-9._]{3,30}$")
 
 def _db():
     return get_connection(current_app.config["DATABASE_PATH"])
+
+
+def _name(value):
+    """Tidy a typed name: single spaces, Title Case (matches what the Clean stage does)."""
+    return " ".join(str(value).split()).title()
+
+
+def _purok_id(conn, barangay, purok):
+    """Id of the purok under that barangay, or None when it does not exist."""
+    row = conn.execute("SELECT p.id FROM puroks p JOIN barangays b ON b.id = p.barangay_id "
+                       "WHERE b.name = ? AND p.name = ?", (barangay, purok)).fetchone()
+    return row["id"] if row else None
 
 
 def _error(message, status):
@@ -78,8 +91,47 @@ def me():
 @login_required
 def list_barangays():
     with closing(_db()) as conn:
-        rows = conn.execute("SELECT id, name, municipality FROM barangays ORDER BY name").fetchall()
+        rows = conn.execute(
+            "SELECT b.id, b.name, b.municipality, COUNT(p.id) AS puroks FROM barangays b "
+            "LEFT JOIN puroks p ON p.barangay_id = b.id GROUP BY b.id ORDER BY b.name").fetchall()
     return jsonify([dict(r) for r in rows]), 200
+
+
+@api.get("/puroks")
+@login_required
+def list_puroks():
+    sql = ("SELECT p.id, b.name AS barangay, p.name FROM puroks p "
+           "JOIN barangays b ON b.id = p.barangay_id")
+    params = []
+    if request.args.get("barangay"):
+        sql += " WHERE b.name = ?"
+        params.append(request.args["barangay"])
+    sql += " ORDER BY b.name, LENGTH(p.name), p.name"
+    with closing(_db()) as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return jsonify([dict(r) for r in rows]), 200
+
+
+@api.post("/puroks")
+@roles_required("officer")
+def add_purok():
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    barangay = " ".join(str(data.get("barangay", "")).split()).title()
+    name = " ".join(str(data.get("name", "")).split()).title()
+    if not barangay or not 1 <= len(name) <= 40:
+        return _error("barangay and a purok name of 1 to 40 characters are required", 400)
+    with closing(_db()) as conn:
+        found = conn.execute("SELECT id FROM barangays WHERE name = ?", (barangay,)).fetchone()
+        if not found:
+            return _error("unknown barangay", 400)
+        try:
+            cur = conn.execute("INSERT INTO puroks (barangay_id, name) VALUES (?, ?)", (found["id"], name))
+        except sqlite3.IntegrityError:
+            return _error("that purok already exists in this barangay", 409)
+        conn.commit()
+    return jsonify({"id": cur.lastrowid, "barangay": barangay, "name": name}), 201
 
 
 @api.get("/collections")
@@ -96,12 +148,16 @@ def list_collections():
     if waste_type is not None and waste_type not in WASTE_TYPES:
         return _error("unknown waste_type", 400)
 
-    sql = ("SELECT c.id, c.collected_on, p.name AS barangay, c.waste_type, c.weight_kg "
-           "FROM collections c JOIN barangays p ON p.id = c.barangay_id WHERE 1 = 1")
+    sql = ("SELECT c.id, c.collected_on, b.name AS barangay, p.name AS purok, c.waste_type, c.weight_kg "
+           "FROM collections c JOIN puroks p ON p.id = c.purok_id "
+           "JOIN barangays b ON b.id = p.barangay_id WHERE 1 = 1")
     params = []
     if request.args.get("barangay"):
-        sql += " AND p.name = ?"
+        sql += " AND b.name = ?"
         params.append(request.args["barangay"])
+    if request.args.get("purok"):
+        sql += " AND p.name = ?"
+        params.append(request.args["purok"])
     if waste_type:
         sql += " AND c.waste_type = ?"
         params.append(waste_type)
@@ -121,7 +177,7 @@ def add_collection():
         return _error("body must be a JSON object", 400)
 
     row = {key: str(data.get(key, "")).strip()
-           for key in ("date", "barangay", "waste_type", "weight_kg", "collector")}
+           for key in ("date", "barangay", "purok", "waste_type", "weight_kg", "collector")}
     row["_row"] = None
 
     _, rejected = ValidateStage().process([row])
@@ -131,9 +187,9 @@ def add_collection():
     cleaned, _ = CleanStage().process([row])
     stored, rejected = StoreStage(current_app.config["DATABASE_PATH"]).process(cleaned)
     if rejected:
-        if rejected[0]["reason"].startswith("unknown barangay"):
-            return _error("unknown barangay", 400)
-        return _error("a record for that date, barangay and waste type already exists", 409)
+        if rejected[0]["reason"].startswith("unknown purok"):
+            return _error("unknown barangay or purok", 400)
+        return _error("a record for that date, purok and waste type already exists", 409)
 
     record = {k: v for k, v in stored[0].items() if k != "_row"}
     return jsonify(record), 201
@@ -144,9 +200,10 @@ def add_collection():
 def list_violations():
     with closing(_db()) as conn:
         rows = conn.execute(
-            "SELECT v.id, v.recorded_on, p.name AS barangay, v.violation_type, "
+            "SELECT v.id, v.recorded_on, b.name AS barangay, p.name AS purok, v.violation_type, "
             "v.description, v.resolved "
-            "FROM violations v JOIN barangays p ON p.id = v.barangay_id "
+            "FROM violations v JOIN puroks p ON p.id = v.purok_id "
+            "JOIN barangays b ON b.id = p.barangay_id "
             "ORDER BY v.recorded_on DESC, v.id DESC LIMIT 200").fetchall()
     return jsonify([dict(r) for r in rows]), 200
 
@@ -158,13 +215,14 @@ def add_violation():
     if data is None:
         return _error("body must be a JSON object", 400)
 
-    barangay = str(data.get("barangay", "")).strip().title()
+    barangay = _name(data.get("barangay", ""))
+    purok = _name(data.get("purok", ""))
     kind = str(data.get("violation_type", "")).strip()
     description = str(data.get("description", "")).strip()
     recorded_on = str(data.get("recorded_on", "")).strip()
 
-    if not barangay or not kind or not recorded_on:
-        return _error("barangay, violation_type and recorded_on are required", 400)
+    if not barangay or not purok or not kind or not recorded_on:
+        return _error("barangay, purok, violation_type and recorded_on are required", 400)
     if len(kind) > 60 or len(description) > 200:
         return _error("violation_type max 60 characters, description max 200", 400)
     try:
@@ -173,15 +231,15 @@ def add_violation():
         return _error("recorded_on is not a valid date", 400)
 
     with closing(_db()) as conn:
-        found = conn.execute("SELECT id FROM barangays WHERE name = ?", (barangay,)).fetchone()
-        if not found:
-            return _error("unknown barangay", 400)
+        found = _purok_id(conn, barangay, purok)
+        if found is None:
+            return _error("unknown barangay or purok", 400)
         cur = conn.execute(
-            "INSERT INTO violations (recorded_on, barangay_id, violation_type, description) "
-            "VALUES (?, ?, ?, ?)", (recorded_on, found["id"], kind, description))
+            "INSERT INTO violations (recorded_on, purok_id, violation_type, description) "
+            "VALUES (?, ?, ?, ?)", (recorded_on, found, kind, description))
         conn.commit()
         new_id = cur.lastrowid
-    return jsonify({"id": new_id, "recorded_on": recorded_on, "barangay": barangay,
+    return jsonify({"id": new_id, "recorded_on": recorded_on, "barangay": barangay, "purok": purok,
                     "violation_type": kind, "description": description}), 201
 
 
@@ -190,7 +248,7 @@ def add_violation():
 def _collection_fields(data):
     """Run a request body through the Validate and Clean stages. Returns (row, error)."""
     row = {key: str(data.get(key, "")).strip()
-           for key in ("date", "barangay", "waste_type", "weight_kg", "collector")}
+           for key in ("date", "barangay", "purok", "waste_type", "weight_kg", "collector")}
     row["_row"] = None
     _, rejected = ValidateStage().process([row])
     if rejected:
@@ -211,20 +269,20 @@ def update_collection(collection_id):
     with closing(_db()) as conn:
         if not conn.execute("SELECT 1 FROM collections WHERE id = ?", (collection_id,)).fetchone():
             return _error("collection not found", 404)
-        barangay = conn.execute("SELECT id FROM barangays WHERE name = ?", (row["barangay"],)).fetchone()
-        if not barangay:
-            return _error("unknown barangay", 400)
+        purok_id = _purok_id(conn, row["barangay"], row["purok"])
+        if purok_id is None:
+            return _error("unknown barangay or purok", 400)
         clash = conn.execute(
-            "SELECT 1 FROM collections WHERE collected_on = ? AND barangay_id = ? "
+            "SELECT 1 FROM collections WHERE collected_on = ? AND purok_id = ? "
             "AND waste_type = ? AND id <> ?",
-            (row["date"], barangay["id"], row["waste_type"], collection_id)).fetchone()
+            (row["date"], purok_id, row["waste_type"], collection_id)).fetchone()
         if clash:
-            return _error("a record for that date, barangay and waste type already exists", 409)
-        conn.execute("UPDATE collections SET collected_on = ?, barangay_id = ?, waste_type = ?, "
+            return _error("a record for that date, purok and waste type already exists", 409)
+        conn.execute("UPDATE collections SET collected_on = ?, purok_id = ?, waste_type = ?, "
                      "weight_kg = ? WHERE id = ?",
-                     (row["date"], barangay["id"], row["waste_type"], row["weight_kg"], collection_id))
+                     (row["date"], purok_id, row["waste_type"], row["weight_kg"], collection_id))
         conn.commit()
-    return jsonify({"id": collection_id, "collected_on": row["date"], "barangay": row["barangay"],
+    return jsonify({"id": collection_id, "collected_on": row["date"], "barangay": row["barangay"], "purok": row["purok"],
                     "waste_type": row["waste_type"], "weight_kg": row["weight_kg"]}), 200
 
 
@@ -243,12 +301,13 @@ def delete_collection(collection_id):
 
 def _violation_fields(data):
     """Validate a violation body. Returns (fields, error)."""
-    barangay = str(data.get("barangay", "")).strip().title()
+    barangay = _name(data.get("barangay", ""))
+    purok = _name(data.get("purok", ""))
     kind = str(data.get("violation_type", "")).strip()
     description = str(data.get("description", "")).strip()
     recorded_on = str(data.get("recorded_on", "")).strip()
-    if not barangay or not kind or not recorded_on:
-        return None, "barangay, violation_type and recorded_on are required"
+    if not barangay or not purok or not kind or not recorded_on:
+        return None, "barangay, purok, violation_type and recorded_on are required"
     if len(kind) > 60 or len(description) > 200:
         return None, "violation_type max 60 characters, description max 200"
     try:
@@ -258,7 +317,7 @@ def _violation_fields(data):
     resolved = data.get("resolved", 0)
     if resolved not in (0, 1, True, False):
         return None, "resolved must be true or false"
-    return {"barangay": barangay, "violation_type": kind, "description": description,
+    return {"barangay": barangay, "purok": purok, "violation_type": kind, "description": description,
             "recorded_on": recorded_on, "resolved": int(bool(resolved))}, None
 
 
@@ -274,12 +333,12 @@ def update_violation(violation_id):
     with closing(_db()) as conn:
         if not conn.execute("SELECT 1 FROM violations WHERE id = ?", (violation_id,)).fetchone():
             return _error("violation not found", 404)
-        barangay = conn.execute("SELECT id FROM barangays WHERE name = ?", (fields["barangay"],)).fetchone()
-        if not barangay:
-            return _error("unknown barangay", 400)
-        conn.execute("UPDATE violations SET recorded_on = ?, barangay_id = ?, violation_type = ?, "
+        purok_id = _purok_id(conn, fields["barangay"], fields["purok"])
+        if purok_id is None:
+            return _error("unknown barangay or purok", 400)
+        conn.execute("UPDATE violations SET recorded_on = ?, purok_id = ?, violation_type = ?, "
                      "description = ?, resolved = ? WHERE id = ?",
-                     (fields["recorded_on"], barangay["id"], fields["violation_type"],
+                     (fields["recorded_on"], purok_id, fields["violation_type"],
                       fields["description"], fields["resolved"], violation_id))
         conn.commit()
     return jsonify({"id": violation_id, **fields}), 200
@@ -398,6 +457,124 @@ def delete_user(user_id):
     return jsonify({"deleted": user_id}), 200
 
 
+# ---- collection routes and schedules -------------------------------------------------------
+
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+ROUTE_SQL = ("SELECT r.id, r.name, b.name AS barangay, p.name AS purok, r.collection_day AS day, "
+             "r.stops, r.collector_id, u.full_name AS collector FROM routes r "
+             "JOIN puroks p ON p.id = r.purok_id JOIN barangays b ON b.id = p.barangay_id "
+             "LEFT JOIN users u ON u.id = r.collector_id")
+
+
+def _route_fields(data):
+    """Validate a route body. Returns (fields, error)."""
+    name = " ".join(str(data.get("name", "")).split())
+    barangay = _name(data.get("barangay", ""))
+    purok = _name(data.get("purok", ""))
+    day = str(data.get("day", "")).strip().title()[:3]
+    stops = " ".join(str(data.get("stops", "")).split())
+    collector_id = data.get("collector_id")
+    if not 1 <= len(name) <= 40:
+        return None, "name must be 1 to 40 characters"
+    if not barangay or not purok:
+        return None, "barangay and purok are required"
+    if day not in DAYS:
+        return None, "day must be one of: " + ", ".join(DAYS)
+    if len(stops) > 200:
+        return None, "stops can be at most 200 characters"
+    if collector_id in ("", None):
+        collector_id = None
+    elif not isinstance(collector_id, int) or isinstance(collector_id, bool):
+        return None, "collector_id must be a whole number"
+    return {"name": name, "barangay": barangay, "purok": purok, "day": day, "stops": stops,
+            "collector_id": collector_id}, None
+
+
+def _check_route_refs(conn, fields):
+    """Look up the purok and the collector. Returns (purok_id, error)."""
+    purok_id = _purok_id(conn, fields["barangay"], fields["purok"])
+    if purok_id is None:
+        return None, "unknown barangay or purok"
+    if fields["collector_id"] is not None:
+        who = conn.execute("SELECT role FROM users WHERE id = ?", (fields["collector_id"],)).fetchone()
+        if not who or who["role"] != "collector":
+            return None, "collector_id must be the id of a collector account"
+    return purok_id, None
+
+
+@api.get("/routes")
+@login_required
+def list_routes():
+    sql, params = ROUTE_SQL + " WHERE 1 = 1", []
+    if request.args.get("barangay"):
+        sql += " AND b.name = ?"
+        params.append(request.args["barangay"])
+    if request.args.get("mine") == "1":
+        sql += " AND r.collector_id = ?"
+        params.append(session["user_id"])
+    sql += " ORDER BY b.name, LENGTH(p.name), p.name, r.id"
+    with closing(_db()) as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return jsonify([dict(r) for r in rows]), 200
+
+
+@api.post("/routes")
+@roles_required("officer")
+def add_route():
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    fields, error = _route_fields(data)
+    if error:
+        return _error(error, 400)
+    with closing(_db()) as conn:
+        purok_id, error = _check_route_refs(conn, fields)
+        if error:
+            return _error(error, 400)
+        cur = conn.execute("INSERT INTO routes (name, purok_id, stops, collection_day, collector_id) "
+                           "VALUES (?, ?, ?, ?, ?)",
+                           (fields["name"], purok_id, fields["stops"], fields["day"], fields["collector_id"]))
+        conn.commit()
+        row = conn.execute(ROUTE_SQL + " WHERE r.id = ?", (cur.lastrowid,)).fetchone()
+    return jsonify(dict(row)), 201
+
+
+@api.put("/routes/<int:route_id>")
+@roles_required("officer")
+def update_route(route_id):
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    fields, error = _route_fields(data)
+    if error:
+        return _error(error, 400)
+    with closing(_db()) as conn:
+        if not conn.execute("SELECT 1 FROM routes WHERE id = ?", (route_id,)).fetchone():
+            return _error("route not found", 404)
+        purok_id, error = _check_route_refs(conn, fields)
+        if error:
+            return _error(error, 400)
+        conn.execute("UPDATE routes SET name = ?, purok_id = ?, stops = ?, collection_day = ?, "
+                     "collector_id = ? WHERE id = ?",
+                     (fields["name"], purok_id, fields["stops"], fields["day"],
+                      fields["collector_id"], route_id))
+        conn.commit()
+        row = conn.execute(ROUTE_SQL + " WHERE r.id = ?", (route_id,)).fetchone()
+    return jsonify(dict(row)), 200
+
+
+@api.delete("/routes/<int:route_id>")
+@roles_required("officer")
+def delete_route(route_id):
+    with closing(_db()) as conn:
+        conn.execute("UPDATE collections SET route_id = NULL WHERE route_id = ?", (route_id,))
+        cur = conn.execute("DELETE FROM routes WHERE id = ?", (route_id,))
+        conn.commit()
+    if cur.rowcount == 0:
+        return _error("route not found", 404)
+    return jsonify({"deleted": route_id}), 200
+
+
 @api.get("/weather")
 @login_required
 def weather_forecast():
@@ -410,14 +587,16 @@ def weather_forecast():
 def summary():
     with closing(_db()) as conn:
         rows = [dict(r) for r in conn.execute(
-            "SELECT p.name AS barangay, c.waste_type, c.weight_kg "
-            "FROM collections c JOIN barangays p ON p.id = c.barangay_id").fetchall()]
-        counts = {r["name"]: r["n"] for r in conn.execute(
-            "SELECT p.name, COUNT(v.id) AS n FROM barangays p "
-            "LEFT JOIN violations v ON v.barangay_id = p.id GROUP BY p.name").fetchall()}
+            "SELECT b.name AS barangay, p.name AS purok, c.waste_type, c.weight_kg "
+            "FROM collections c JOIN puroks p ON p.id = c.purok_id "
+            "JOIN barangays b ON b.id = p.barangay_id").fetchall()]
+        counts = {(r["barangay"], r["purok"]): r["n"] for r in conn.execute(
+            "SELECT b.name AS barangay, p.name AS purok, COUNT(v.id) AS n FROM violations v "
+            "JOIN puroks p ON p.id = v.purok_id JOIN barangays b ON b.id = p.barangay_id "
+            "GROUP BY b.name, p.name").fetchall()}
     summaries, _ = ProcessStage().process(rows)
     for item in summaries:
-        item["violations"] = counts.get(item["barangay"], 0)
+        item["violations"] = counts.get((item["barangay"], item["purok"]), 0)
     return jsonify(summaries), 200
 
 
@@ -516,13 +695,14 @@ def monthly_report():
 
     with closing(_db()) as conn:
         rows = [dict(r) for r in conn.execute(
-            "SELECT p.name AS barangay, c.waste_type, c.weight_kg "
-            "FROM collections c JOIN barangays p ON p.id = c.barangay_id "
+            "SELECT b.name AS barangay, p.name AS purok, c.waste_type, c.weight_kg "
+            "FROM collections c JOIN puroks p ON p.id = c.purok_id "
+            "JOIN barangays b ON b.id = p.barangay_id "
             "WHERE c.collected_on >= ? AND c.collected_on < ?", (start, following)).fetchall()]
-        counts = {r["name"]: r["n"] for r in conn.execute(
-            "SELECT p.name, COUNT(v.id) AS n FROM violations v "
-            "JOIN barangays p ON p.id = v.barangay_id "
-            "WHERE v.recorded_on >= ? AND v.recorded_on < ? GROUP BY p.name",
+        counts = {(r["barangay"], r["purok"]): r["n"] for r in conn.execute(
+            "SELECT b.name AS barangay, p.name AS purok, COUNT(v.id) AS n FROM violations v "
+            "JOIN puroks p ON p.id = v.purok_id JOIN barangays b ON b.id = p.barangay_id "
+            "WHERE v.recorded_on >= ? AND v.recorded_on < ? GROUP BY b.name, p.name",
             (start, following)).fetchall()}
         kinds = [dict(r) for r in conn.execute(
             "SELECT violation_type AS type, COUNT(*) AS count FROM violations "
@@ -530,9 +710,13 @@ def monthly_report():
             "GROUP BY violation_type ORDER BY count DESC, type",
             (start, following)).fetchall()]
 
-    summaries, _ = ProcessStage().process(rows)
+    process = ProcessStage()
+    summaries, _ = process.process(rows)
     for item in summaries:
-        item["violations"] = counts.get(item["barangay"], 0)
+        item["violations"] = counts.get((item["barangay"], item["purok"]), 0)
+    barangays = process.rollup(summaries)
+    for item in barangays:
+        item["violations"] = sum(s["violations"] for s in summaries if s["barangay"] == item["barangay"])
 
     by_type = {}
     for item in summaries:
@@ -549,9 +733,11 @@ def monthly_report():
             "by_type": by_type,
             "diversion_rate": round(100 * diverted / total, 1) if total else 0.0,
             "violations": sum(k["count"] for k in kinds),
-            "barangays": len(summaries),
-            "compliant_barangays": sum(1 for s in summaries if s["status"] == "compliant"),
+            "puroks": len(summaries),
+            "compliant_puroks": sum(1 for s in summaries if s["status"] == "compliant"),
+            "barangays": len(barangays),
         },
-        "barangays": summaries,
+        "puroks": summaries,
+        "barangays": barangays,
         "violation_types": kinds,
     }), 200
