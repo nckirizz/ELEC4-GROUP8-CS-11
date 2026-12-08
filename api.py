@@ -11,9 +11,10 @@ from flask import Blueprint, current_app, jsonify, request, session
 from auth import ROLES, hash_password, login_required, roles_required, verify_password
 from database import get_connection
 from pipeline.clean import CleanStage
+from pipeline import process as process_helpers
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
 from pipeline.store import StoreStage
-import weather
+from services import weather
 from pipeline.run import run_pipeline
 from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date
 
@@ -484,7 +485,7 @@ def delete_user(user_id):
 
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 ROUTE_SQL = ("SELECT r.id, r.name, b.name AS barangay, p.name AS purok, r.collection_day AS day, "
-             "r.stops, r.collector_id, u.full_name AS collector FROM routes r "
+             "r.collection_time AS time, r.stops, r.collector_id, u.full_name AS collector FROM routes r "
              "JOIN puroks p ON p.id = r.purok_id JOIN barangays b ON b.id = p.barangay_id "
              "LEFT JOIN users u ON u.id = r.collector_id")
 
@@ -496,6 +497,7 @@ def _route_fields(data):
     purok = _name(data.get("purok", ""))
     day = str(data.get("day", "")).strip().title()[:3]
     stops = " ".join(str(data.get("stops", "")).split())
+    time = str(data.get("time", "06:00") or "06:00").strip()
     collector_id = data.get("collector_id")
     if not 1 <= len(name) <= 40:
         return None, "name must be 1 to 40 characters"
@@ -503,6 +505,8 @@ def _route_fields(data):
         return None, "barangay and purok are required"
     if day not in DAYS:
         return None, "day must be one of: " + ", ".join(DAYS)
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time):
+        return None, "time must look like 06:30 (24-hour, HH:MM)"
     if len(stops) > 200:
         return None, "stops can be at most 200 characters"
     if collector_id in ("", None):
@@ -510,7 +514,7 @@ def _route_fields(data):
     elif not isinstance(collector_id, int) or isinstance(collector_id, bool):
         return None, "collector_id must be a whole number"
     return {"name": name, "barangay": barangay, "purok": purok, "day": day, "stops": stops,
-            "collector_id": collector_id}, None
+            "time": time, "collector_id": collector_id}, None
 
 
 def _check_route_refs(conn, fields):
@@ -554,9 +558,10 @@ def add_route():
         purok_id, error = _check_route_refs(conn, fields)
         if error:
             return _error(error, 400)
-        cur = conn.execute("INSERT INTO routes (name, purok_id, stops, collection_day, collector_id) "
-                           "VALUES (?, ?, ?, ?, ?)",
-                           (fields["name"], purok_id, fields["stops"], fields["day"], fields["collector_id"]))
+        cur = conn.execute("INSERT INTO routes (name, purok_id, stops, collection_day, collector_id, collection_time) "
+                           "VALUES (?, ?, ?, ?, ?, ?)",
+                           (fields["name"], purok_id, fields["stops"], fields["day"], fields["collector_id"],
+                            fields["time"]))
         conn.commit()
         row = conn.execute(ROUTE_SQL + " WHERE r.id = ?", (cur.lastrowid,)).fetchone()
     return jsonify(dict(row)), 201
@@ -578,9 +583,9 @@ def update_route(route_id):
         if error:
             return _error(error, 400)
         conn.execute("UPDATE routes SET name = ?, purok_id = ?, stops = ?, collection_day = ?, "
-                     "collector_id = ? WHERE id = ?",
+                     "collector_id = ?, collection_time = ? WHERE id = ?",
                      (fields["name"], purok_id, fields["stops"], fields["day"],
-                      fields["collector_id"], route_id))
+                      fields["collector_id"], fields["time"], route_id))
         conn.commit()
         row = conn.execute(ROUTE_SQL + " WHERE r.id = ?", (route_id,)).fetchone()
     return jsonify(dict(row)), 200
@@ -745,7 +750,8 @@ def monthly_report():
     for item in summaries:
         for kind, kg in item["by_type"].items():
             by_type[kind] = round(by_type.get(kind, 0) + kg, 2)
-    total = round(sum(by_type.values()), 2)
+    total = process_helpers.tree_total(process_helpers.build_tree(summaries))     # recursive sum of the tree
+    full_trucks, leftover_kg, trucks_needed = process_helpers.truck_load(total)
     diverted = sum(kg for kind, kg in by_type.items() if kind in DIVERSION_TYPES)
 
     return jsonify({
@@ -753,6 +759,8 @@ def monthly_report():
         "target": TARGET_DIVERSION_PERCENT,
         "totals": {
             "total_kg": total,
+            "trucks_needed": trucks_needed,
+            "rate_spread": process_helpers.rate_spread([item["diversion_rate"] for item in summaries]),
             "by_type": by_type,
             "diversion_rate": round(100 * diverted / total, 1) if total else 0.0,
             "violations": sum(k["count"] for k in kinds),

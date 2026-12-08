@@ -76,12 +76,14 @@ class ValidateStage(PipelineStage):
     def process(self, records):
         kept, rejected = [], []
         for row in records:
-            for rule in self.rules:
+            position = 0
+            while position < len(self.rules):       # try the rules in order
                 try:
-                    rule.check(row)
+                    self.rules[position].check(row)
                 except ValidationError as err:
                     rejected.append({"row": err.row_no, "reason": f"{err.field}: {err.reason}"})
                     break           # first broken rule rejects the row
+                position += 1
             else:
-                kept.append(row)    # no rule broke
+                kept.append(row)    # the loop ended without a break: no rule broke
         return kept, rejected

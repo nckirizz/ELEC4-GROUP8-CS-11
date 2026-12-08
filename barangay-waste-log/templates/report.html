@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monthly compliance report - Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f;
+            --c-biodegradable:#4f9a5f; --c-recyclable:#3b82b8; --c-residual:#8a8f87; --c-special:#d19a2e; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a;
+              --c-biodegradable:#58c47a; --c-recyclable:#5aa7e0; --c-residual:#9aa39a; --c-special:#e3b04f; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
+    .top a { color:var(--good); text-decoration:none; font-weight:600; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:16px; }
+    .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+    .stat b { display:block; font-size:1.3rem; } .stat span { color:var(--muted); font-size:.8rem; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+    .compliant { color:var(--good); font-weight:600; } .needs { color:var(--bad); font-weight:600; }
+    select, button { padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font:inherit; }
+    button { cursor:pointer; }
+    .controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.85rem; color:var(--muted); margin-top:8px; }
+    .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+    svg { width:100%; height:auto; display:block; }
+    svg text { fill:var(--ink); font-size:12px; font-family:system-ui,Segoe UI,Arial,sans-serif; }
+    .t-biodegradable { fill:var(--c-biodegradable); } .t-recyclable { fill:var(--c-recyclable); }
+    .t-residual { fill:var(--c-residual); } .t-special { fill:var(--c-special); }
+    .rate-ok { fill:var(--good); } .rate-low { fill:var(--bad); }
+    .track { fill:var(--line); } .target { stroke:var(--ink); stroke-dasharray:4 3; }
+    .scroll { overflow-x:auto; } .empty { color:var(--muted); }
+    @media print {
+      body { background:#fff; color:#000; } .controls, .top { display:none; }
+      .card, .stat { border-color:#bbb; break-inside:avoid; }
+    }
+  </style>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% include "_nav.html" %}
+<main>
+  <h1>Monthly compliance report</h1>
+  <p class="sub" id="subtitle">Barangay Waste Log (CS-11)</p>
+
+  <div class="controls">
+    <label for="month">Month</label>
+    <select id="month"></select>
+    <button id="print">Print report</button>
+  </div>
+
+  <div id="content"><p class="empty">Loading...</p></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TYPES = ["biodegradable", "recyclable", "residual", "special"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function esc(text) {
+  const d = document.createElement("div");
+  d.textContent = String(text);
+  return d.innerHTML;
+}
+function monthLabel(m) { return MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4); }
+function kg(n) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (res.status === 401) { window.location = "/login"; return null; }
+  return res.json();
+}
+
+function stackedChart(barangays) {
+  const left = 140, width = 490, row = 34;
+  const max = Math.max(...barangays.map((p) => p.total_kg));
+  const height = barangays.length * row + 10;
+  let out = `<svg viewBox="0 0 720 ${height}" role="img" aria-label="Collected kilograms per barangay by waste type">`;
+  barangays.forEach((p, i) => {
+    const y = 6 + i * row;
+    out += `<text x="0" y="${y + 17}">${esc(p.barangay)}</text>`;
+    let x = left;
+    TYPES.forEach((t) => {
+      const w = ((p.by_type[t] || 0) / max) * width;
+      if (w > 0) out += `<rect class="t-${t}" x="${x}" y="${y}" width="${w}" height="24"><title>${esc(p.barangay)} - ${t}: ${kg(p.by_type[t])} kg</title></rect>`;
+      x += w;
+    });
+    out += `<text x="${x + 6}" y="${y + 17}">${kg(p.total_kg)} kg</text>`;
+  });
+  return out + "</svg>";
+}
+
+function rateChart(barangays, target) {
+  const left = 140, width = 490, row = 34;
+  const height = barangays.length * row + 28;
+  let out = `<svg viewBox="0 0 720 ${height}" role="img" aria-label="Diversion rate per barangay against the target">`;
+  barangays.forEach((p, i) => {
+    const y = 6 + i * row;
+    out += `<text x="0" y="${y + 17}">${esc(p.barangay)}</text>`;
+    out += `<rect class="track" x="${left}" y="${y}" width="${width}" height="24" rx="4"></rect>`;
+    out += `<rect class="${p.diversion_rate >= target ? "rate-ok" : "rate-low"}" x="${left}" y="${y}" width="${(p.diversion_rate / 100) * width}" height="24" rx="4"><title>${esc(p.barangay)}: ${p.diversion_rate}%</title></rect>`;
+    out += `<text x="${left + width + 8}" y="${y + 17}">${p.diversion_rate}%</text>`;
+  });
+  const tx = left + (target / 100) * width;
+  out += `<line class="target" x1="${tx}" y1="0" x2="${tx}" y2="${barangays.length * row}"></line>`;
+  out += `<text x="${tx}" y="${barangays.length * row + 18}" text-anchor="middle">target ${target}%</text>`;
+  return out + "</svg>";
+}
+
+function render(data) {
+  const t = data.totals;
+  if (!data.barangays.length) {
+    $("content").innerHTML = `<p class="empty">No collections recorded for ${esc(monthLabel(data.month))}.</p>`;
+    return;
+  }
+  const legend = TYPES.map((k) => `<span><i style="background:var(--c-${k})"></i>${k}</span>`).join("");
+  $("subtitle").textContent = "Barangay Waste Log (CS-11) - " + monthLabel(data.month);
+  $("content").innerHTML = `
+    <div class="cards">
+      <div class="stat"><b>${kg(t.total_kg)} kg</b><span>Total collected</span></div>
+      <div class="stat"><b>${t.diversion_rate}%</b><span>Diversion rate (target ${data.target}%)</span></div>
+      <div class="stat"><b>${data.barangays.filter((b) => b.status === "compliant").length} of ${t.barangays}</b><span>Barangays compliant</span></div>
+      <div class="stat"><b>${t.compliant_puroks} of ${t.puroks}</b><span>Puroks compliant</span></div>
+      <div class="stat"><b>${t.violations}</b><span>Segregation violations</span></div>
+    </div>
+    <section class="card"><h2>Kilograms collected per barangay</h2>${stackedChart(data.barangays)}<div class="legend">${legend}</div></section>
+    <section class="card"><h2>Diversion rate per barangay</h2>${rateChart(data.barangays, data.target)}</section>
+    <section class="card"><h2>Details per barangay</h2><div class="scroll"><table>
+      <thead><tr><th>Barangay</th><th>Total kg</th><th>Diversion</th><th>Violations</th><th>Status</th></tr></thead>
+      <tbody>${data.barangays.map((p) => `<tr><td>${esc(p.barangay)}</td><td>${kg(p.total_kg)}</td><td>${p.diversion_rate}%</td><td>${p.violations}</td><td class="${p.status === "compliant" ? "compliant" : "needs"}">${esc(p.status)}</td></tr>`).join("")}</tbody>
+    </table></div></section>
+    <section class="card"><h2>Details per purok</h2><div class="scroll"><table>
+      <thead><tr><th>Barangay</th><th>Purok</th><th>Total kg</th><th>Diversion</th><th>Violations</th><th>Status</th></tr></thead>
+      <tbody>${data.puroks.map((p) => `<tr><td>${esc(p.barangay)}</td><td>${esc(p.purok)}</td><td>${kg(p.total_kg)}</td><td>${p.diversion_rate}%</td><td>${p.violations}</td><td class="${p.status === "compliant" ? "compliant" : "needs"}">${esc(p.status)}</td></tr>`).join("")}</tbody>
+    </table></div></section>
+    <section class="card"><h2>Violations by type</h2>${data.violation_types.length
+      ? `<table><tbody>${data.violation_types.map((v) => `<tr><td>${esc(v.type)}</td><td>${v.count}</td></tr>`).join("")}</tbody></table>`
+      : '<p class="empty">No violations recorded this month.</p>'}</section>`;
+}
+
+async function loadMonth(month) {
+  const data = await getJSON("/api/reports/monthly?month=" + encodeURIComponent(month));
+  if (data) render(data);
+}
+
+async function init() {
+  const me = await getJSON("/api/me");
+  if (!me) return;
+  $("who").textContent = me.name;
+  const months = await getJSON("/api/reports/months");
+  if (!months) return;
+  if (!months.length) { $("content").innerHTML = '<p class="empty">No collections recorded yet.</p>'; return; }
+  $("month").innerHTML = months.map((m) => `<option value="${esc(m)}">${esc(monthLabel(m))}</option>`).join("");
+  $("month").addEventListener("change", () => loadMonth($("month").value));
+  $("print").addEventListener("click", () => window.print());
+  loadMonth(months[0]);
+}
+init();
+</script>
+</body>
+</html>

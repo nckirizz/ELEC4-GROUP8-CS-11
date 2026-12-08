@@ -51,3 +51,27 @@ class TestProcessStage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestHelpers(unittest.TestCase):
+    def test_tree_total_adds_up_every_level_recursively(self):
+        from pipeline.process import build_tree, tree_total
+        summaries = [{"barangay": "A", "purok": "Purok 1", "total_kg": 10.5},
+                     {"barangay": "A", "purok": "Purok 2", "total_kg": 4.25},
+                     {"barangay": "B", "purok": "Purok 1", "total_kg": 5}]
+        tree = build_tree(summaries)
+        self.assertEqual(tree_total(tree), 19.75)
+        self.assertEqual(tree_total(tree["children"][0]), 14.75)
+        self.assertEqual(tree_total({"name": "leaf", "kg": 3}), 3)
+
+    def test_truck_load_returns_a_tuple(self):
+        from pipeline.process import truck_load
+        self.assertEqual(truck_load(2500), (2, 500, 3))
+        self.assertEqual(truck_load(2000), (2, 0, 2))
+        self.assertEqual(truck_load(0), (0, 0, 0))
+
+    def test_rate_spread(self):
+        from pipeline.process import rate_spread
+        self.assertEqual(rate_spread([]), 0.0)
+        self.assertEqual(rate_spread([50, 50, 50]), 0.0)
+        self.assertEqual(rate_spread([40, 60]), 10.0)

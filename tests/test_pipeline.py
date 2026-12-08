@@ -25,3 +25,13 @@ class TestPipeline(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDecemberSample(unittest.TestCase):
+    def test_sample_file_has_20_plus_rows_and_the_pipeline_rejects_the_bad_ones(self):
+        from pipeline.run import run_pipeline
+        _, results = run_pipeline("data/raw/collections_december.csv")
+        by_stage = {r.stage: r for r in results}
+        self.assertGreaterEqual(by_stage["acquire"].records_out, 20)
+        self.assertEqual(len(by_stage["validate"].rejected), 4)    # unknown type, negative, zero, future
+        self.assertEqual(len(by_stage["clean"].rejected), 1)       # the duplicate

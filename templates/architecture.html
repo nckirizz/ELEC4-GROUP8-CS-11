@@ -31,6 +31,8 @@
     .box.off { border:3px double var(--off); }
     .box b { display:block; margin-bottom:3px; } .box span.d { color:var(--muted); font-size:.8rem; display:block; margin-top:4px; }
     .link { text-align:center; color:var(--muted); font-size:.8rem; padding:4px 0; }
+    .step .tag { margin-bottom:4px; }
+    .step.sim { border-style:dashed; border-color:var(--sim); }
     .link::before { content:"\2193  "; font-size:1rem; }
     .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; }
     .step { flex:1 1 130px; border:1px solid var(--line); border-radius:8px; padding:8px; background:var(--bg); font-size:.85rem; }
@@ -46,68 +48,81 @@
 {% include "_nav.html" %}
 <main>
   <h1>System architecture</h1>
-  <p class="sub">How the Barangay Solid Waste Collection Log is put together, and which parts really exist today.</p>
+  <p class="sub">Barangay Waste Log (CS-11) is a Flask web app with a REST API, a SQLite database and a five-stage data pipeline. It runs on Render at <a href="https://barangay-waste-log.onrender.com">barangay-waste-log.onrender.com</a>. This page shows its layers and which parts really exist today.</p>
 
   <section class="card" aria-label="Status legend">
-    <h2>Status legend</h2>
+    <h2>Status and colour legend</h2>
     <div class="legend">
       <span><span class="tag live">LIVE</span> built and running</span>
       <span><span class="tag sim">SIMULATED</span> works with demo data</span>
       <span><span class="tag plan">PLANNED</span> designed, not built</span>
       <span><span class="tag off">INACTIVE</span> built but switched off</span>
     </div>
-    <p class="hint">Each status has its own border style, so it can be told apart without color.</p>
+    <p class="hint">Colour and border style say the same thing: solid green = live, dashed amber = simulated, dotted blue = planned, double grey = inactive. The border style means it can be read without colour.</p>
   </section>
 
   <section class="card" aria-label="Layered architecture">
     <h2>Layers</h2>
-    <div class="layer"><b>Users</b>
+    <div class="layer"><b>1. Users</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Barangay officer</b>Adds and edits collections and violations.</div>
-        <div class="box"><span class="tag live">LIVE</span><b>Collector</b>Logs collections from the route.</div>
-        <div class="box"><span class="tag live">LIVE</span><b>ENRO</b>Read-only: views reports.</div>
+        <div class="box"><span class="tag live">LIVE</span><b>Barangay environment officer</b>Manages collections, violations, routes, puroks and accounts.</div>
+        <div class="box"><span class="tag live">LIVE</span><b>Garbage collector</b>Logs collections and violations from the route, on a phone.</div>
+        <div class="box"><span class="tag live">LIVE</span><b>Municipal ENRO</b>Read-only: dashboard and monthly compliance report.</div>
       </div>
     </div>
-    <div class="link">HTTPS, browser (phone or laptop)</div>
-    <div class="layer"><b>Presentation</b>
+    <div class="link">HTTPS from a phone or laptop browser</div>
+    <div class="layer"><b>2. Hosting and delivery</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Web pages</b>Login, dashboard, monthly report, pipeline, compare, architecture.<span class="d">Flask templates, inline SVG charts</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>GitHub repository</b>Source code, branches and pull requests for all three members.<span class="d">ELEC4-GROUP8-CS-11</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Render web service</b>Builds and runs the app with gunicorn. Deploys on every merge to main.<span class="d">Free plan, HTTPS included</span></div>
+        <div class="box off"><span class="tag off">INACTIVE</span><b>Permanent disk</b>Not available on the free plan, so the database is rebuilt on restart.<span class="d">Sample data is seeded again</span></div>
       </div>
     </div>
-    <div class="link">fetch() calls to /api (JSON)</div>
-    <div class="layer"><b>Application</b>
+    <div class="link">HTML, CSS and JavaScript files</div>
+    <div class="layer"><b>3. Frontend</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>REST API</b>Collections, violations, summary, reports, pipeline.<span class="d">api.py (Flask Blueprint)</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, routes, monthly report, pipeline, accounts. The menu changes with the role.<span class="d">Flask templates + app.css, light theme</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, inline SVG charts, weather fallback.<span class="d">Plain JavaScript, fetch()</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Pipeline diagram</b>Mermaid, served from the app itself (no internet needed).<span class="d">static/vendor/mermaid.min.js</span></div>
+      </div>
+    </div>
+    <div class="link">fetch() calls to /api, JSON in and out</div>
+    <div class="layer"><b>4. Backend</b>
+      <div class="boxes">
+        <div class="box"><span class="tag live">LIVE</span><b>REST API</b>Collections, violations, routes, puroks, users, summary, reports, pipeline. One error format.<span class="d">api.py (Flask Blueprint)</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Login and roles</b>Hashed passwords, session cookie, 401 and 403 answers.<span class="d">auth.py</span></div>
-        <div class="box"><span class="tag live">LIVE</span><b>Data pipeline</b>Acquire, Validate, Clean, Store, Process.<span class="d">pipeline/ package</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Data pipeline</b>Acquire, Validate, Clean, Store, Process: one class per stage.<span class="d">pipeline/ package</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Weather service</b>Calls Open-Meteo, 5 second timeout, 30-minute cache, friendly message on failure.<span class="d">services/weather.py</span></div>
       </div>
     </div>
-    <div class="link">parameterized SQL</div>
-    <div class="layer"><b>Data</b>
+    <div class="link">parameterized SQL (sqlite3)</div>
+    <div class="layer"><b>5. Data</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Barangays, routes, collections, violations, users, pipeline runs and rejects.<span class="d">waste.db from schema.sql</span></div>
-        <div class="box sim"><span class="tag sim">SIMULATED</span><b>Demo data</b>136 collections, 30 violations and 60 accounts are seeded for the demo.<span class="d">seed.py</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Users, barangays, puroks, routes, collections, violations, pipeline runs and rejects.<span class="d">waste.db, built from schema.sql</span></div>
+        <div class="box sim"><span class="tag sim">SIMULATED</span><b>Sample data</b>60 accounts, 32 puroks, 32 routes, 541 collections and 60 violations. All figures are made up.<span class="d">python -m scripts.seed</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>CSV files</b>Sample input for the pipeline, including rows with deliberate mistakes.<span class="d">data/raw/</span></div>
       </div>
     </div>
-    <div class="link">outside the system</div>
-    <div class="layer"><b>External services</b>
+    <div class="link">HTTPS GET /v1/forecast (server side, browser as fallback)</div>
+    <div class="layer"><b>6. External APIs</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo weather</b>7-day forecast for Lingayen on the dashboard. Wet days are flagged for pickup planning. Free, no key needed.<span class="d">weather.py: 5-second timeout, 30-minute cache, last good answer reused. If the server is refused (HTTP 429 on shared hosting), the browser asks Open-Meteo directly. A friendly message shows if both fail.</span></div>
-        <div class="box plan"><span class="tag plan">PLANNED</span><b>SMS to collectors</b>Route reminders.<span class="d">Not part of this case study</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo</b>7-day forecast for Lingayen. Rainy days are flagged for pickup planning. Free, no key.<span class="d">api.open-meteo.com</span></div>
+        <div class="box plan"><span class="tag plan">PLANNED</span><b>SMS to collectors</b>Route reminders. Not part of this case study.<span class="d">No provider chosen</span></div>
       </div>
     </div>
   </section>
 
-  <section class="card" aria-label="Deployment pipeline">
-    <h2>Deployment pipeline</h2>
+  <section class="card" aria-label="Build and deploy pipeline">
+    <h2>Build and deploy pipeline</h2>
     <div class="flow">
-      <div class="step"><b>1. Code</b>Group members commit on their own branches.</div><div class="arrow">&rarr;</div>
-      <div class="step"><b>2. Pull request</b>Reviewed and merged into main on GitHub.</div><div class="arrow">&rarr;</div>
-      <div class="step"><b>3. Render build</b>Installs requirements.txt.</div><div class="arrow">&rarr;</div>
-      <div class="step"><b>4. Start</b>gunicorn runs the Flask app.</div><div class="arrow">&rarr;</div>
-      <div class="step"><b>5. Live site</b>barangay-waste-log.onrender.com</div>
+      <div class="step"><span class="tag live">LIVE</span><b>1. Code</b>Each member commits on a feature branch from their own account.</div><div class="arrow">&rarr;</div>
+      <div class="step"><span class="tag live">LIVE</span><b>2. Test</b><code>python -m unittest discover -s tests -v</code> on the laptop.</div><div class="arrow">&rarr;</div>
+      <div class="step"><span class="tag live">LIVE</span><b>3. Pull request</b>Reviewed and merged into main on GitHub.</div><div class="arrow">&rarr;</div>
+      <div class="step"><span class="tag live">LIVE</span><b>4. Render build</b><code>pip install -r requirements.txt</code></div><div class="arrow">&rarr;</div>
+      <div class="step"><span class="tag live">LIVE</span><b>5. Start</b><code>gunicorn app:app</code> serves the Flask app.</div><div class="arrow">&rarr;</div>
+      <div class="step sim"><span class="tag sim">SIMULATED</span><b>6. Seed</b>An empty database is filled with sample data on start.</div>
     </div>
-    <p class="hint"><span class="tag live">LIVE</span> Automatic deploy on every merge to main. Render's free plan has no permanent disk, so the database is re-seeded with demo data when the app restarts.</p>
+    <p class="hint"><span class="tag plan">PLANNED</span> Running the tests automatically on every pull request (GitHub Actions). Today the tests are run by hand before each merge.</p>
   </section>
 
   <section class="card" aria-label="Processing pipeline">
@@ -117,9 +132,9 @@
       <div class="step"><b>Validate</b>reject bad rows</div><div class="arrow">&rarr;</div>
       <div class="step"><b>Clean</b>trim, dedupe</div><div class="arrow">&rarr;</div>
       <div class="step"><b>Store</b>SQLite</div><div class="arrow">&rarr;</div>
-      <div class="step"><b>Process</b>diversion rate</div>
+      <div class="step"><b>Process</b>diversion rate per purok and barangay</div>
     </div>
-    <p class="hint"><span class="tag live">LIVE</span> Diversion rate = (biodegradable + recyclable kg) / total kg. A barangay is compliant at 50% or more (a group assumption).</p>
+    <p class="hint"><span class="tag live">LIVE</span> Diversion rate = (biodegradable + recyclable kg) / total kg. A purok or barangay is compliant at 50% or more. That target is a group assumption; RA 9003 requires LGUs to divert at least 25%.</p>
   </section>
 
   <section class="card" aria-label="Runtime flows">
@@ -144,9 +159,11 @@
   <section class="card" aria-label="Not built">
     <h2>What is not built</h2>
     <ul class="nb">
-      <li>A page for creating accounts. Accounts are created by an administrator, as in a real barangay system.</li>
-      <li>A permanent database on the live site. It resets on restart because of the free hosting plan.</li>
-      <li>SMS or email alerts, and a mobile app (SMS is shown above as <span class="tag plan">PLANNED</span>).</li>
+      <li>A permanent database on the live site. It is rebuilt on every restart because of the free hosting plan.</li>
+      <li>Self-signup. Accounts are created by an officer on the Accounts page.</li>
+      <li>SMS or email alerts and a mobile app (SMS is shown above as <span class="tag plan">PLANNED</span>).</li>
+      <li>Automatic tests on every pull request (<span class="tag plan">PLANNED</span>).</li>
+      <li>Real barangay data. All figures are made-up samples; only the barangay and street names are real.</li>
     </ul>
   </section>
 </main>

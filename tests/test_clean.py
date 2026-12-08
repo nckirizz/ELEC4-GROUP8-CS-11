@@ -29,3 +29,14 @@ class TestCleanStage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCleanUsesTheDomainObject(unittest.TestCase):
+    def test_counts_rows_that_needed_tidying(self):
+        stage = CleanStage()
+        rows = [{"date": "2026-11-02", "barangay": "maniboc ", "purok": "purok  1", "waste_type": "Recyclable",
+                 "weight_kg": "10", "collector": "A", "_row": 2},
+                {"date": "2026-11-02", "barangay": "Poblacion", "purok": "Purok 2", "waste_type": "residual",
+                 "weight_kg": "5", "collector": "A", "_row": 3}]
+        kept, rejected = stage.process(rows)
+        self.assertEqual((len(kept), len(rejected), stage.tidied), (2, 0, 1))

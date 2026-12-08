@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS routes (
     stops TEXT NOT NULL DEFAULT '',
     collection_day TEXT NOT NULL CHECK (collection_day IN
         ('Mon','Tue','Wed','Thu','Fri','Sat','Sun')),
-    collector_id INTEGER REFERENCES users(id)
+    collector_id INTEGER REFERENCES users(id),
+    collection_time TEXT NOT NULL DEFAULT '06:00'
 );
 
 CREATE TABLE IF NOT EXISTS collections (

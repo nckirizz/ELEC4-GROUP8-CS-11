@@ -68,3 +68,21 @@ if __name__ == "__main__":
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"Collection routes and schedule", res.data)
 
+
+
+class TestArchitecturePage(unittest.TestCase):
+    def test_layers_are_in_the_required_order(self):
+        html = create_app(os.path.join(tempfile.mkdtemp(), "a.db"), seed=False).test_client() \
+            .get("/architecture").get_data(as_text=True)
+        order = ["1. Users", "2. Hosting and delivery", "3. Frontend", "4. Backend", "5. Data", "6. External APIs"]
+        positions = [html.index(name) for name in order]
+        self.assertEqual(positions, sorted(positions))
+        for word in ("LIVE", "INACTIVE", "SIMULATED", "PLANNED", "Build and deploy pipeline",
+                     "Processing pipeline", "Two runtime flows", "What is not built"):
+            self.assertIn(word, html)
+
+    def test_saved_copy_exists_and_stands_alone(self):
+        from pathlib import Path
+        text = (Path(__file__).resolve().parent.parent / "docs" / "architecture.html").read_text(encoding="utf-8")
+        self.assertIn("2. Hosting and delivery", text)
+        self.assertNotIn('href="/static/app.css"', text)

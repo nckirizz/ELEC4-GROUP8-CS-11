@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users - Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
+    .top a { color:var(--good); text-decoration:none; font-weight:600; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
+    .scroll { overflow-x:auto; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
+    input, select, button { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font:inherit; }
+    button { cursor:pointer; } button.primary { background:var(--good); color:#fff; border:0; font-weight:600; margin-top:10px; }
+    button.small { width:auto; padding:4px 10px; margin-right:4px; background:var(--card); }
+    button.danger { color:var(--bad); border-color:var(--bad); }
+    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
+    dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; width:min(440px,92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.5); }
+    .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
+    td:first-child { white-space:nowrap; }
+  </style>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% include "_nav.html" %}
+<main>
+  <h1>User accounts</h1>
+  <p class="sub">Officers add, edit and remove accounts. Passwords are stored hashed and are never shown.</p>
+
+  <section class="card">
+    <h2>Add a user</h2>
+    <div class="grid">
+      <div><label for="n-username">Username</label><input id="n-username" autocomplete="off" placeholder="juan.delacruz"></div>
+      <div><label for="n-name">Full name</label><input id="n-name" autocomplete="off"></div>
+      <div><label for="n-role">Role</label>
+        <select id="n-role"><option value="collector">Garbage collector</option><option value="officer">Barangay environment officer</option><option value="enro">Municipal ENRO</option></select></div>
+      <div><label for="n-pass">Password (8+ characters)</label><input id="n-pass" type="password" autocomplete="new-password"></div>
+    </div>
+    <button class="primary" id="n-save">Create user</button>
+    <div class="msg" id="n-msg" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>All users <span class="sub" id="count"></span></h2>
+    <label for="filter">Filter by role or name</label>
+    <input id="filter" placeholder="Type to filter" style="margin-bottom:10px">
+    <div class="scroll"><table>
+      <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4">Loading...</td></tr></tbody>
+    </table></div>
+    <div class="msg" id="t-msg" role="status"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2>Edit user <span id="e-username"></span></h2>
+  <label for="e-name">Full name</label><input id="e-name">
+  <label for="e-role" style="margin-top:8px">Role</label>
+  <select id="e-role"><option value="collector">Garbage collector</option><option value="officer">Barangay environment officer</option><option value="enro">Municipal ENRO</option></select>
+  <label for="e-pass" style="margin-top:8px">New password (leave empty to keep the old one)</label><input id="e-pass" type="password" autocomplete="new-password">
+  <div class="msg err" id="e-msg"></div>
+  <div class="row"><button class="primary" id="e-save">Save</button><button id="e-cancel">Cancel</button></div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ROLE = { officer: "Officer", collector: "Collector", enro: "ENRO" };
+let users = [], me = null, editing = null;
+
+function esc(text) { const d = document.createElement("div"); d.textContent = String(text); return d.innerHTML; }
+
+async function call(method, url, body) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" },
+                                 body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) { window.location = "/login"; return { ok: false, data: {} }; }
+  return { ok: res.ok, data: await res.json() };
+}
+
+function draw() {
+  const q = $("filter").value.trim().toLowerCase();
+  const shown = users.filter((u) => !q || (u.username + " " + u.full_name + " " + u.role).toLowerCase().includes(q));
+  $("count").textContent = "(" + shown.length + " of " + users.length + ")";
+  $("rows").innerHTML = shown.length ? shown.map((u) =>
+    `<tr><td>${esc(u.username)}</td><td>${esc(u.full_name)}</td><td>${esc(ROLE[u.role] || u.role)}</td>
+     <td><button class="small" data-edit="${u.id}">Edit</button>
+         <button class="small danger" data-del="${u.id}" ${u.id === me.id ? "disabled title='This is you'" : ""}>Delete</button></td></tr>`).join("")
+    : '<tr><td colspan="4">No users match.</td></tr>';
+}
+
+async function load() {
+  const res = await call("GET", "/api/users");
+  if (!res.ok) { window.location = "/"; return; }
+  users = res.data; draw();
+}
+
+$("filter").addEventListener("input", draw);
+
+$("n-save").addEventListener("click", async () => {
+  const res = await call("POST", "/api/users", { username: $("n-username").value, full_name: $("n-name").value,
+                                                 role: $("n-role").value, password: $("n-pass").value });
+  $("n-msg").className = "msg " + (res.ok ? "ok" : "err");
+  $("n-msg").textContent = res.ok ? "User " + res.data.username + " created. They can log in now." : res.data.error;
+  if (res.ok) { $("n-username").value = $("n-name").value = $("n-pass").value = ""; load(); }
+});
+
+$("rows").addEventListener("click", async (ev) => {
+  const edit = ev.target.dataset.edit, del = ev.target.dataset.del;
+  if (edit) {
+    editing = users.find((u) => u.id === Number(edit));
+    $("e-username").textContent = "(" + editing.username + ")";
+    $("e-name").value = editing.full_name; $("e-role").value = editing.role; $("e-pass").value = ""; $("e-msg").textContent = "";
+    $("dlg").showModal();
+  } else if (del) {
+    const u = users.find((x) => x.id === Number(del));
+    if (!confirm("Delete the account " + u.username + "? This cannot be undone.")) return;
+    const res = await call("DELETE", "/api/users/" + u.id);
+    $("t-msg").className = "msg " + (res.ok ? "ok" : "err");
+    $("t-msg").textContent = res.ok ? "User deleted." : res.data.error;
+    if (res.ok) load();
+  }
+});
+
+$("e-cancel").addEventListener("click", () => $("dlg").close());
+$("e-save").addEventListener("click", async () => {
+  const body = { full_name: $("e-name").value, role: $("e-role").value };
+  if ($("e-pass").value) body.password = $("e-pass").value;
+  const res = await call("PUT", "/api/users/" + editing.id, body);
+  if (!res.ok) { $("e-msg").textContent = res.data.error; return; }
+  $("dlg").close(); $("t-msg").className = "msg ok"; $("t-msg").textContent = "User updated."; load();
+});
+
+(async () => {
+  const res = await fetch("/api/me");
+  if (!res.ok) { window.location = "/login"; return; }
+  me = await res.json();
+  $("who").textContent = me.name;
+  load();
+})();
+</script>
+</body>
+</html>
