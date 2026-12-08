@@ -51,7 +51,7 @@ def main():
     print()
     for s in records:
         if "diversion_rate" in s:
-            print(f"{s['barangay']:<10} {s['total_kg']:>8} kg  diversion {s['diversion_rate']:>5}%  {s['status']}")
+            print(f"{s['barangay'] + ' ' + s['purok']:<24} {s['total_kg']:>8} kg  diversion {s['diversion_rate']:>5}%  {s['status']}")
 
 
 if __name__ == "__main__":

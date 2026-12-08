@@ -4,7 +4,7 @@ from pipeline.clean import CleanStage
 
 
 def row(**over):
-    base = {"_row": 2, "date": "11/03/2026", "barangay": " maniboc ",
+    base = {"_row": 2, "date": "11/03/2026", "barangay": " maniboc ", "purok": "Purok 1",
             "waste_type": "Special", "weight_kg": "12", "collector": "A"}
     base.update(over)
     return base

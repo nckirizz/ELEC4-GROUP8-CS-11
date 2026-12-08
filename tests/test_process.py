@@ -3,8 +3,8 @@ import unittest
 from pipeline.process import ProcessStage
 
 
-def row(barangay="Poblacion", kind="biodegradable", kg=10.0):
-    return {"barangay": barangay, "waste_type": kind, "weight_kg": kg}
+def row(barangay="Poblacion", kind="biodegradable", kg=10.0, purok="Purok 1"):
+    return {"barangay": barangay, "purok": purok, "waste_type": kind, "weight_kg": kg}
 
 
 class TestProcessStage(unittest.TestCase):
@@ -29,6 +29,21 @@ class TestProcessStage(unittest.TestCase):
         rows = [row("Pangapisan North"), row("Poblacion"), row("Pangapisan North")]
         out, _ = ProcessStage().process(rows)
         self.assertEqual([s["barangay"] for s in out], ["Pangapisan North", "Poblacion"])
+
+    def test_one_summary_per_purok_and_rollup_per_barangay(self):
+        rows = [row("Poblacion", "recyclable", 60, "Purok 1"), row("Poblacion", "residual", 40, "Purok 1"),
+                row("Poblacion", "recyclable", 10, "Purok 2"), row("Poblacion", "residual", 90, "Purok 2"),
+                row("Maniboc", "biodegradable", 80, "Purok 1"), row("Maniboc", "residual", 20, "Purok 1")]
+        stage = ProcessStage(target=50)
+        puroks, _ = stage.process(rows)
+        self.assertEqual([(p["barangay"], p["purok"], p["diversion_rate"]) for p in puroks],
+                         [("Maniboc", "Purok 1", 80.0), ("Poblacion", "Purok 1", 60.0),
+                          ("Poblacion", "Purok 2", 10.0)])
+        barangays = stage.rollup(puroks)
+        self.assertEqual([(b["barangay"], b["puroks"], b["total_kg"], b["diversion_rate"], b["status"])
+                          for b in barangays],
+                         [("Maniboc", 1, 100.0, 80.0, "compliant"),
+                          ("Poblacion", 2, 200.0, 35.0, "needs improvement")])
 
     def test_empty_input(self):
         self.assertEqual(ProcessStage().process([]), ([], []))

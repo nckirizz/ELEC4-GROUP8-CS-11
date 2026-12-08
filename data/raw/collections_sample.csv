@@ -1,11 +1,11 @@
-date,barangay,waste_type,weight_kg,collector
-2026-11-02,Poblacion,biodegradable,120.5,Juan Dela Cruz
-2026-11-02,Poblacion,recyclable,45,Juan Dela Cruz
-2026-11-02,Pangapisan North,residual,88.2,Juan Dela Cruz
-11/03/2026,maniboc,Special,12,Pedro Santos
-2026-11-03,Maniboc,biodegradable,-5,Pedro Santos
-2026-11-04,Libsong East,plastic,30,Pedro Santos
-2026-11-04,,recyclable,22,Pedro Santos
-2026-13-45,Baay,residual,40,Juan Dela Cruz
-2026-11-02,Poblacion,biodegradable,120.5,Juan Dela Cruz
-2026-11-05,Pangapisan North,residual,abc,Juan Dela Cruz
+date,barangay,purok,waste_type,weight_kg,collector
+2026-11-02,Poblacion,Purok 1,biodegradable,120.5,Juan Dela Cruz
+2026-11-02,Poblacion,Purok 1,recyclable,45,Juan Dela Cruz
+2026-11-02,Pangapisan North,Purok 1,residual,88.2,Juan Dela Cruz
+11/03/2026,maniboc,purok 1,Special,12,Pedro Santos
+2026-11-03,Maniboc,Purok 1,biodegradable,-5,Pedro Santos
+2026-11-04,Libsong East,Purok 1,plastic,30,Pedro Santos
+2026-11-04,,Purok 1,recyclable,22,Pedro Santos
+2026-13-45,Maniboc,Purok 2,residual,40,Juan Dela Cruz
+2026-11-02,Poblacion,Purok 1,biodegradable,120.5,Juan Dela Cruz
+2026-11-05,Pangapisan North,Purok 1,residual,abc,Juan Dela Cruz

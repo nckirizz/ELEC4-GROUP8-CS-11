@@ -9,7 +9,7 @@ from models.collection import CollectionRecord
 
 class TestCollectionRecord(unittest.TestCase):
     def test_tons_and_unchanged(self):
-        rec = CollectionRecord("2026-11-02", "Poblacion", "recyclable", 500)
+        rec = CollectionRecord("2026-11-02", "Poblacion", "Purok 1", "recyclable", 500)
         self.assertEqual(rec.weight_tons(), 0.5)
         self.assertTrue(rec.is_unchanged())
         rec.weight_kg = 1
@@ -24,11 +24,12 @@ class TestSchema(unittest.TestCase):
         with closing(get_connection(path)) as conn:
             tables = {r[0] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'")}
-            self.assertTrue({"users", "barangays", "routes", "collections",
+            self.assertTrue({"users", "barangays", "puroks", "routes", "collections",
                              "violations", "pipeline_runs"} <= tables)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM barangays").fetchone()[0], 32)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM puroks").fetchone()[0], 32)
             with self.assertRaises(sqlite3.IntegrityError):
-                conn.execute("INSERT INTO collections (collected_on, barangay_id, waste_type, weight_kg)"
+                conn.execute("INSERT INTO collections (collected_on, purok_id, waste_type, weight_kg)"
                              " VALUES (?, ?, ?, ?)", ("2026-11-02", 1, "residual", -1))
 
     def test_database_from_the_purok_version_is_rebuilt(self):
@@ -43,7 +44,7 @@ class TestSchema(unittest.TestCase):
         with closing(get_connection(path)) as conn:
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("barangays", tables)
-            self.assertNotIn("puroks", tables)
+            self.assertIn("barangay_id", {r["name"] for r in conn.execute("PRAGMA table_info(puroks)")})
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM barangays").fetchone()[0], 32)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0], 0)
 

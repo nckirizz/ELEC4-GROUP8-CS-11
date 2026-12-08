@@ -4,15 +4,15 @@ Prompt used for the slop version: "Make a dashboard for a barangay solid waste c
 
 | Area | AI slop (unreviewed) | Engineered |
 |---|---|---|
-| Code structure | 1 file, 48 lines. Page markup, SQL and request handling are mixed in two functions. | 14 Python files, 1058 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job. |
+| Code structure | 1 file, 48 lines. Page markup, SQL and request handling are mixed in two functions. | 14 Python files, 1256 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job. |
 | Readability | No comments or docstrings. The page is built by gluing strings together, with the styles inside the Python file. | A docstring on each module and stage. Pages are separate template files. The same field names are used from the CSV to the database. |
 | Validation | None. 0 of 6 validation checks pass. | 6 of 6 validation checks pass: weight range, waste type, date, future date and duplicates. |
 | Error handling | Bad input crashes the request or is silently saved. 0 of 3 error checks pass. | Clear 400/401/403/409 answers in one JSON format. 3 of 3 error checks pass. |
 | Security | Secret key written in the code, SQL built from f-strings, user text put into the page unescaped, no login. 0 of 3 security checks pass. | Parameterized SQL, hashed passwords, secret key from an environment variable, role checks, text escaped before it is shown. 3 of 3 security checks pass. |
-| Accessibility | 0 of 4 form fields have a label (placeholders only). Text is light grey on white. | 8 of 8 form fields have a label. Text colors follow the light or dark setting. |
+| Accessibility | 0 of 4 form fields have a label (placeholders only). Text is light grey on white. | 14 of 14 form fields have a label. Text colors follow the light or dark setting. |
 | Responsiveness | At 390 px wide the page scrolls sideways by 770 px. Viewport tag: no. | At 390 px wide the page scrolls sideways by 0 px. Viewport tag: yes. |
 | Performance (by design, not benchmarked) | Reads every row of the table on each visit and writes them all into the page. | The dashboard asks the API for the 10 latest rows. API lists are capped at 500. |
-| Tests | 0 tests. Passes 1 of 13 shared checks. | 118 unit tests in the project. Passes 13 of 13 shared checks. |
+| Tests | 0 tests. Passes 1 of 13 shared checks. | 127 unit tests in the project. Passes 13 of 13 shared checks. |
 | Documentation | None. | README with demo accounts and run steps, API endpoint table, pipeline diagram and notes. |
 
 ## Same checks, both versions

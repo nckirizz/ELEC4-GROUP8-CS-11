@@ -39,9 +39,21 @@ def _add_missing_columns(conn):
             conn.execute(f"ALTER TABLE pipeline_runs ADD COLUMN {name} {definition}")
 
 
+SAMPLE_BARANGAYS = ("Maniboc", "Poblacion", "Libsong East", "Pangapisan North")
+PUROKS_PER_SAMPLE_BARANGAY = 8
+
+
+def _columns(conn, table):
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
 def _is_old_layout(conn):
-    """Earlier versions used a table called puroks. It only ever held demo data."""
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'puroks'").fetchone()
+    """Earlier versions kept collections per purok with no barangay above it, or per barangay with
+    no purok. They only ever held demo data, so such a database is rebuilt."""
+    tables = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "puroks" in tables and "barangay_id" not in _columns(conn, "puroks"):
+        return True
+    return "collections" in tables and "purok_id" not in _columns(conn, "collections")
 
 
 def init_db(path=None):
@@ -50,9 +62,15 @@ def init_db(path=None):
             conn.executescript("PRAGMA foreign_keys = OFF; DROP TABLE IF EXISTS pipeline_rejects; "
                                "DROP TABLE IF EXISTS pipeline_runs; DROP TABLE IF EXISTS violations; "
                                "DROP TABLE IF EXISTS collections; DROP TABLE IF EXISTS routes; "
-                               "DROP TABLE IF EXISTS users; DROP TABLE IF EXISTS puroks;")
+                               "DROP TABLE IF EXISTS users; DROP TABLE IF EXISTS puroks; "
+                               "DROP TABLE IF EXISTS barangays;")
         conn.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
         conn.executemany("INSERT OR IGNORE INTO barangays (name, municipality) VALUES (?, ?)",
                          [(name, MUNICIPALITY) for name in BARANGAYS])
+        # Each sample barangay starts with Purok 1 to 8. Officers can add more puroks later.
+        for name in SAMPLE_BARANGAYS:
+            barangay_id = conn.execute("SELECT id FROM barangays WHERE name = ?", (name,)).fetchone()["id"]
+            conn.executemany("INSERT OR IGNORE INTO puroks (barangay_id, name) VALUES (?, ?)",
+                             [(barangay_id, f"Purok {n}") for n in range(1, PUROKS_PER_SAMPLE_BARANGAY + 1)])
         _add_missing_columns(conn)
         conn.commit()
