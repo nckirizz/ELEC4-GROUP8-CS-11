@@ -34,3 +34,18 @@ Needs login (any role). Always returns 200.
 Source: Open-Meteo (free, no key). 5-second timeout, 30-minute cache. Place is set by `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_PLACE` (defaults: Lingayen).
 
 Note on HTTP 429: Open-Meteo's free plan limits requests per address, and Render shares its outgoing addresses, so the server's own request can be refused. When `/api/weather` answers `available: false`, the dashboard asks Open-Meteo directly from the visitor's browser (their own address, their own limit) and shows that result.
+
+## Edit, delete and user accounts
+
+| Method | Path | Role | Body | Success | Errors |
+|---|---|---|---|---|---|
+| PUT | /api/collections/<id> | officer | date, purok, waste_type, weight_kg | 200 updated record | 400 invalid, 404 not found, 409 duplicate |
+| DELETE | /api/collections/<id> | officer | none | 200 `{"deleted": id}` | 404 |
+| PUT | /api/violations/<id> | officer | recorded_on, purok, violation_type, description, resolved | 200 updated record | 400, 404 |
+| DELETE | /api/violations/<id> | officer | none | 200 `{"deleted": id}` | 404 |
+| GET | /api/users | officer | none | 200 list (no password data) | 401, 403 |
+| POST | /api/users | officer | username, full_name, role, password | 201 new user | 400 invalid, 409 username taken |
+| PUT | /api/users/<id> | officer | full_name, role, password (optional) | 200 | 400, 404, 409 last officer |
+| DELETE | /api/users/<id> | officer | none | 200 | 404, 409 yourself or last officer |
+
+Every error uses one format: `{"error": "message"}`. Usernames are lowercase letters, numbers, dot or underscore (3 to 30). Passwords are 8 to 72 characters and are stored hashed.

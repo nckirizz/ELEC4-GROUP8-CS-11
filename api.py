@@ -7,7 +7,7 @@ from contextlib import closing
 from werkzeug.utils import secure_filename
 from flask import Blueprint, current_app, jsonify, request, session
 
-from auth import login_required, roles_required, verify_password
+from auth import ROLES, hash_password, login_required, roles_required, verify_password
 from database import get_connection
 from pipeline.clean import CleanStage
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
@@ -18,6 +18,7 @@ from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date
 
 api = Blueprint("api", __name__, url_prefix="/api")
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+USERNAME_RE = re.compile(r"^[a-z0-9._]{3,30}$")
 
 
 def _db():
@@ -70,7 +71,7 @@ def logout():
 @api.get("/me")
 @login_required
 def me():
-    return jsonify({"name": session["name"], "role": session["role"]}), 200
+    return jsonify({"id": session["user_id"], "name": session["name"], "role": session["role"]}), 200
 
 
 @api.get("/puroks")
@@ -180,6 +181,219 @@ def add_violation():
         new_id = cur.lastrowid
     return jsonify({"id": new_id, "recorded_on": recorded_on, "purok": purok,
                     "violation_type": kind, "description": description}), 201
+
+
+# ---- edit and delete: collections --------------------------------------------------------
+
+def _collection_fields(data):
+    """Run a request body through the Validate and Clean stages. Returns (row, error)."""
+    row = {key: str(data.get(key, "")).strip()
+           for key in ("date", "purok", "waste_type", "weight_kg", "collector")}
+    row["_row"] = None
+    _, rejected = ValidateStage().process([row])
+    if rejected:
+        return None, rejected[0]["reason"]
+    cleaned, _ = CleanStage().process([row])
+    return cleaned[0], None
+
+
+@api.put("/collections/<int:collection_id>")
+@roles_required("officer")
+def update_collection(collection_id):
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    row, error = _collection_fields(data)
+    if error:
+        return _error(error, 400)
+    with closing(_db()) as conn:
+        if not conn.execute("SELECT 1 FROM collections WHERE id = ?", (collection_id,)).fetchone():
+            return _error("collection not found", 404)
+        purok = conn.execute("SELECT id FROM puroks WHERE name = ?", (row["purok"],)).fetchone()
+        if not purok:
+            return _error("unknown purok", 400)
+        clash = conn.execute(
+            "SELECT 1 FROM collections WHERE collected_on = ? AND purok_id = ? "
+            "AND waste_type = ? AND id <> ?",
+            (row["date"], purok["id"], row["waste_type"], collection_id)).fetchone()
+        if clash:
+            return _error("a record for that date, purok and waste type already exists", 409)
+        conn.execute("UPDATE collections SET collected_on = ?, purok_id = ?, waste_type = ?, "
+                     "weight_kg = ? WHERE id = ?",
+                     (row["date"], purok["id"], row["waste_type"], row["weight_kg"], collection_id))
+        conn.commit()
+    return jsonify({"id": collection_id, "collected_on": row["date"], "purok": row["purok"],
+                    "waste_type": row["waste_type"], "weight_kg": row["weight_kg"]}), 200
+
+
+@api.delete("/collections/<int:collection_id>")
+@roles_required("officer")
+def delete_collection(collection_id):
+    with closing(_db()) as conn:
+        cur = conn.execute("DELETE FROM collections WHERE id = ?", (collection_id,))
+        conn.commit()
+    if cur.rowcount == 0:
+        return _error("collection not found", 404)
+    return jsonify({"deleted": collection_id}), 200
+
+
+# ---- edit and delete: violations ---------------------------------------------------------
+
+def _violation_fields(data):
+    """Validate a violation body. Returns (fields, error)."""
+    purok = str(data.get("purok", "")).strip().title()
+    kind = str(data.get("violation_type", "")).strip()
+    description = str(data.get("description", "")).strip()
+    recorded_on = str(data.get("recorded_on", "")).strip()
+    if not purok or not kind or not recorded_on:
+        return None, "purok, violation_type and recorded_on are required"
+    if len(kind) > 60 or len(description) > 200:
+        return None, "violation_type max 60 characters, description max 200"
+    try:
+        recorded_on = parse_date(recorded_on).isoformat()
+    except ValueError:
+        return None, "recorded_on is not a valid date"
+    resolved = data.get("resolved", 0)
+    if resolved not in (0, 1, True, False):
+        return None, "resolved must be true or false"
+    return {"purok": purok, "violation_type": kind, "description": description,
+            "recorded_on": recorded_on, "resolved": int(bool(resolved))}, None
+
+
+@api.put("/violations/<int:violation_id>")
+@roles_required("officer")
+def update_violation(violation_id):
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    fields, error = _violation_fields(data)
+    if error:
+        return _error(error, 400)
+    with closing(_db()) as conn:
+        if not conn.execute("SELECT 1 FROM violations WHERE id = ?", (violation_id,)).fetchone():
+            return _error("violation not found", 404)
+        purok = conn.execute("SELECT id FROM puroks WHERE name = ?", (fields["purok"],)).fetchone()
+        if not purok:
+            return _error("unknown purok", 400)
+        conn.execute("UPDATE violations SET recorded_on = ?, purok_id = ?, violation_type = ?, "
+                     "description = ?, resolved = ? WHERE id = ?",
+                     (fields["recorded_on"], purok["id"], fields["violation_type"],
+                      fields["description"], fields["resolved"], violation_id))
+        conn.commit()
+    return jsonify({"id": violation_id, **fields}), 200
+
+
+@api.delete("/violations/<int:violation_id>")
+@roles_required("officer")
+def delete_violation(violation_id):
+    with closing(_db()) as conn:
+        cur = conn.execute("DELETE FROM violations WHERE id = ?", (violation_id,))
+        conn.commit()
+    if cur.rowcount == 0:
+        return _error("violation not found", 404)
+    return jsonify({"deleted": violation_id}), 200
+
+
+# ---- user accounts (officer only) --------------------------------------------------------
+
+def _user_fields(data, creating):
+    """Validate a user body. Returns (fields, error). The password is optional when editing."""
+    username = str(data.get("username", "")).strip().lower()
+    full_name = " ".join(str(data.get("full_name", "")).split())
+    role = str(data.get("role", "")).strip()
+    password = data.get("password")
+    if creating and not USERNAME_RE.match(username):
+        return None, "username must be 3 to 30 characters: lowercase letters, numbers, dot or underscore"
+    if not 2 <= len(full_name) <= 60:
+        return None, "full_name must be 2 to 60 characters"
+    if role not in ROLES:
+        return None, "role must be one of: " + ", ".join(ROLES)
+    if creating or password:
+        if not isinstance(password, str) or not 8 <= len(password) <= 72:
+            return None, "password must be 8 to 72 characters"
+    return {"username": username, "full_name": full_name, "role": role, "password": password}, None
+
+
+def _officer_count(conn, excluding=None):
+    sql, params = "SELECT COUNT(*) FROM users WHERE role = 'officer'", []
+    if excluding is not None:
+        sql += " AND id <> ?"
+        params.append(excluding)
+    return conn.execute(sql, params).fetchone()[0]
+
+
+@api.get("/users")
+@roles_required("officer")
+def list_users():
+    with closing(_db()) as conn:
+        rows = conn.execute("SELECT id, username, full_name, role, created_at FROM users "
+                            "ORDER BY role, username").fetchall()
+    return jsonify([dict(r) for r in rows]), 200
+
+
+@api.post("/users")
+@roles_required("officer")
+def create_user():
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    fields, error = _user_fields(data, creating=True)
+    if error:
+        return _error(error, 400)
+    with closing(_db()) as conn:
+        if conn.execute("SELECT 1 FROM users WHERE username = ?", (fields["username"],)).fetchone():
+            return _error("that username is already taken", 409)
+        cur = conn.execute("INSERT INTO users (username, full_name, role, password_hash) "
+                           "VALUES (?, ?, ?, ?)",
+                           (fields["username"], fields["full_name"], fields["role"],
+                            hash_password(fields["password"])))
+        conn.commit()
+    return jsonify({"id": cur.lastrowid, "username": fields["username"],
+                    "full_name": fields["full_name"], "role": fields["role"]}), 201
+
+
+@api.put("/users/<int:user_id>")
+@roles_required("officer")
+def update_user(user_id):
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    fields, error = _user_fields(data, creating=False)
+    if error:
+        return _error(error, 400)
+    with closing(_db()) as conn:
+        user = conn.execute("SELECT id, username, role FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not user:
+            return _error("user not found", 404)
+        if user["role"] == "officer" and fields["role"] != "officer" and _officer_count(conn, user_id) == 0:
+            return _error("there must be at least one officer", 409)
+        conn.execute("UPDATE users SET full_name = ?, role = ? WHERE id = ?",
+                     (fields["full_name"], fields["role"], user_id))
+        if fields["password"]:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                         (hash_password(fields["password"]), user_id))
+        conn.commit()
+    return jsonify({"id": user_id, "username": user["username"],
+                    "full_name": fields["full_name"], "role": fields["role"]}), 200
+
+
+@api.delete("/users/<int:user_id>")
+@roles_required("officer")
+def delete_user(user_id):
+    if user_id == session.get("user_id"):
+        return _error("you cannot delete the account you are logged in with", 409)
+    with closing(_db()) as conn:
+        user = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not user:
+            return _error("user not found", 404)
+        if user["role"] == "officer" and _officer_count(conn, user_id) == 0:
+            return _error("there must be at least one officer", 409)
+        conn.execute("UPDATE collections SET collector_id = NULL WHERE collector_id = ?", (user_id,))
+        conn.execute("UPDATE routes SET collector_id = NULL WHERE collector_id = ?", (user_id,))
+        conn.execute("UPDATE violations SET recorded_by = NULL WHERE recorded_by = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+    return jsonify({"deleted": user_id}), 200
 
 
 @api.get("/weather")
