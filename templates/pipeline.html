@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pipeline - Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .top { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .top nav { margin-right:auto; display:flex; gap:16px; }
+    .top a { color:var(--good); text-decoration:none; font-weight:600; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; }
+    .stage { flex:1 1 150px; border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--bg); }
+    .stage b { display:block; margin-bottom:4px; } .stage span { font-size:.82rem; color:var(--muted); }
+    .arrow { align-self:center; color:var(--muted); font-size:1.2rem; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+    .ok { color:var(--good); font-weight:600; } .failed, .err { color:var(--bad); font-weight:600; }
+    input[type=file], button { padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font:inherit; }
+    button { cursor:pointer; } button.primary { background:var(--good); color:#fff; border:0; font-weight:600; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .hint { color:var(--muted); font-size:.85rem; } .hint a { color:var(--good); }
+    .scroll { overflow-x:auto; } .rejects { background:var(--bg); }
+    .msg { margin-top:10px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <nav><a href="/">Dashboard</a><a href="/report">Monthly report</a></nav>
+    <span id="who"></span>
+  </div>
+  <h1>Data pipeline</h1>
+  <p class="sub">Every collection record goes through the same five stages, whether it comes from a CSV file or the form.</p>
+
+  <section class="card">
+    <h2>The five stages</h2>
+    <div class="flow">
+      <div class="stage"><b>1. Acquire</b><span>Reads the CSV. Checks the header columns, file size and row limit (2,000 rows).</span></div>
+      <div class="arrow">&rarr;</div>
+      <div class="stage"><b>2. Validate</b><span>The first broken rule rejects the row: missing value, unknown waste type, weight not above 0 up to 5,000 kg, invalid or future date.</span></div>
+      <div class="arrow">&rarr;</div>
+      <div class="stage"><b>3. Clean</b><span>Trims text, fixes capital letters and date formats, and drops duplicates.</span></div>
+      <div class="arrow">&rarr;</div>
+      <div class="stage"><b>4. Store</b><span>Saves new records to SQLite. Records already stored are skipped.</span></div>
+      <div class="arrow">&rarr;</div>
+      <div class="stage"><b>5. Process</b><span>Computes each purok's diversion rate and compliance status.</span></div>
+    </div>
+    <p class="hint">Rejected rows are never lost silently: each one is logged with its row number and reason.</p>
+  </section>
+
+  <section class="card" id="upload-card">
+    <h2>Upload a CSV</h2>
+    <div class="row">
+      <input type="file" id="file" accept=".csv">
+      <button class="primary" id="run">Run pipeline</button>
+    </div>
+    <p class="hint">Columns: <code>date, purok, waste_type, weight_kg, collector</code>.
+      Try the <a href="/static/sample_upload.csv" download>sample file</a>, which contains some deliberate mistakes.</p>
+    <div class="msg" id="result"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent runs</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>When (UTC)</th><th>Source</th><th>Records after each stage</th><th>Rejected</th><th>Status</th><th></th></tr></thead>
+      <tbody id="runs"><tr><td colspan="6">Loading...</td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function esc(text) {
+  const d = document.createElement("div");
+  d.textContent = String(text);
+  return d.innerHTML;
+}
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (res.status === 401) { window.location = "/login"; return null; }
+  return res.json();
+}
+
+function rejectsTable(rows) {
+  if (!rows.length) return '<p class="hint">Nothing was rejected.</p>';
+  return `<table><thead><tr><th>Row</th><th>Stage</th><th>Reason</th></tr></thead><tbody>${
+    rows.map((r) => `<tr><td>${r.row ?? "-"}</td><td>${esc(r.stage)}</td><td>${esc(r.reason)}</td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+async function loadRuns() {
+  const runs = await getJSON("/api/pipeline/runs");
+  if (!runs) return;
+  if (!runs.length) { $("runs").innerHTML = '<tr><td colspan="6">No runs yet.</td></tr>'; return; }
+  $("runs").innerHTML = runs.map((run, i) => {
+    const failed = run.stages.some((s) => s.status === "failed");
+    const rejected = run.stages.reduce((sum, s) => sum + s.rejected, 0);
+    const chain = run.stages.map((s) => `${esc(s.stage)} ${s.records_out}`).join(" &rarr; ");
+    const details = run.run_id ? `<button data-run="${esc(run.run_id)}" data-row="${i}">Details</button>` : "";
+    return `<tr><td>${esc(run.started_at)}</td><td>${esc(run.source || "-")}</td><td>${chain}</td>
+      <td>${rejected}</td><td class="${failed ? "failed" : "ok"}">${failed ? "failed" : "done"}</td><td>${details}</td></tr>
+      <tr class="rejects" id="d-${i}" hidden><td colspan="6"></td></tr>`;
+  }).join("");
+  document.querySelectorAll("button[data-run]").forEach((btn) => btn.addEventListener("click", async () => {
+    const row = $("d-" + btn.dataset.row);
+    if (!row.hidden) { row.hidden = true; return; }
+    const rows = await getJSON("/api/pipeline/runs/" + encodeURIComponent(btn.dataset.run) + "/rejects");
+    row.firstElementChild.innerHTML = rejectsTable(rows || []);
+    row.hidden = false;
+  }));
+}
+
+$("run").addEventListener("click", async () => {
+  const file = $("file").files[0];
+  if (!file) { $("result").innerHTML = '<span class="err">Choose a CSV file first.</span>'; return; }
+  const form = new FormData();
+  form.append("file", file);
+  $("result").textContent = "Running...";
+  const res = await fetch("/api/pipeline/upload", { method: "POST", body: form });
+  const data = await res.json();
+  if (!res.ok) { $("result").innerHTML = `<span class="err">${esc(data.error)}</span>`; loadRuns(); return; }
+  const stages = data.stages.map((s) =>
+    `<tr><td>${esc(s.stage)}</td><td>${s.records_in}</td><td>${s.records_out}</td><td>${s.rejected}</td><td>${s.ms} ms</td></tr>`).join("");
+  $("result").innerHTML = `<p><b>${data.saved}</b> record(s) saved, <b>${data.rejected_total}</b> rejected.</p>
+    <table><thead><tr><th>Stage</th><th>In</th><th>Out</th><th>Rejected</th><th>Time</th></tr></thead><tbody>${stages}</tbody></table>
+    <h2 style="margin-top:14px">Rejected rows</h2>${rejectsTable(data.rejected)}`;
+  loadRuns();
+});
+
+(async function init() {
+  const me = await getJSON("/api/me");
+  if (!me) return;
+  $("who").textContent = me.name;
+  if (me.role === "enro") $("upload-card").style.display = "none";
+  loadRuns();
+})();
+</script>
+</body>
+</html>

@@ -13,7 +13,9 @@ All responses are JSON. Errors look like `{"error": "reason"}`.
 | GET | /api/summary | Diversion rate, status and violation count per purok | 200 | |
 | GET | /api/reports/months | Months that have collections, newest first | 200 | 401 |
 | GET | /api/reports/monthly | Monthly compliance report: `month=2026-11`. Totals, per-purok diversion, violations | 200 | 400 bad month |
-| GET | /api/pipeline/runs | Latest pipeline run log | 200 | |
+| GET | /api/pipeline/runs | The 20 latest pipeline runs, each with its five stages | 200 | 401 |
+| GET | /api/pipeline/runs/<run_id>/rejects | Rejected rows of one run, with stage and reason | 200 | 400 bad run id |
+| POST | /api/pipeline/upload | Upload a CSV (multipart field `file`, .csv, UTF-8, at most 1 MB and 2,000 rows) and run the pipeline | 200 | 400 bad file or columns, 403 ENRO, 413 too large |
 
 Validation reuses the pipeline's Validate and Clean stages, so the API and the
 CSV pipeline accept exactly the same data.

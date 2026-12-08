@@ -14,4 +14,6 @@ flowchart LR
 Order note: Store runs before Process, so the cleaned rows are saved even if
 the summary step fails.
 
-Built so far: Acquire, Validate, Clean, Store, Process. Next: REST API, charts.
+Every run (CSV upload or the seed notebook) is logged in `pipeline_runs`, and each
+rejected row in `pipeline_rejects` with its row number, stage and reason. The Pipeline
+page shows both.

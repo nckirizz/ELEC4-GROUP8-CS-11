@@ -14,7 +14,23 @@ def get_connection(path=None):
     return conn
 
 
+# Columns added to pipeline_runs after the first version. Fixed names, no user input.
+NEW_RUN_COLUMNS = {
+    "run_id": "TEXT",
+    "source": "TEXT NOT NULL DEFAULT ''",
+    "rejected": "INTEGER NOT NULL DEFAULT 0",
+}
+
+
+def _add_missing_columns(conn):
+    have = {row["name"] for row in conn.execute("PRAGMA table_info(pipeline_runs)")}
+    for name, definition in NEW_RUN_COLUMNS.items():
+        if name not in have:
+            conn.execute(f"ALTER TABLE pipeline_runs ADD COLUMN {name} {definition}")
+
+
 def init_db(path=None):
     with closing(get_connection(path)) as conn:
         conn.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
+        _add_missing_columns(conn)
         conn.commit()

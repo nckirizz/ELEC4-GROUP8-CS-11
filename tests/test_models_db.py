@@ -31,6 +31,24 @@ class TestSchema(unittest.TestCase):
                 conn.execute("INSERT INTO collections (collected_on, purok_id, waste_type, weight_kg)"
                              " VALUES (?, ?, ?, ?)", ("2026-11-02", 1, "residual", -1))
 
+    def test_old_pipeline_runs_table_gets_new_columns(self):
+        import sqlite3
+        path = os.path.join(tempfile.mkdtemp(), "old.db")
+        with closing(sqlite3.connect(path)) as conn:
+            conn.execute("CREATE TABLE pipeline_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                         "started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, stage TEXT NOT NULL, "
+                         "status TEXT NOT NULL, records_in INTEGER NOT NULL, "
+                         "records_out INTEGER NOT NULL, seconds REAL NOT NULL)")
+            conn.execute("INSERT INTO pipeline_runs (stage, status, records_in, records_out, seconds) "
+                         "VALUES ('clean', 'done', 3, 3, 0.1)")
+            conn.commit()
+        init_db(path)
+        init_db(path)                       # running twice must be safe
+        with closing(get_connection(path)) as conn:
+            columns = {r["name"] for r in conn.execute("PRAGMA table_info(pipeline_runs)")}
+            self.assertTrue({"run_id", "source", "rejected"} <= columns)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM pipeline_runs").fetchone()[0], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
