@@ -123,6 +123,15 @@
     </div>
     <button id="p-save">Add purok</button>
     <div class="msg" id="p-msg" role="status"></div>
+    <h2 style="margin-top:16px">Rename a purok</h2>
+    <p class="sub" style="margin-bottom:8px">Old records keep pointing at the purok, so renaming is safe. Example: "Purok 3 (Mayor Street Area)".</p>
+    <div class="grid">
+      <div><label for="rn-barangay">Barangay</label><select id="rn-barangay"></select></div>
+      <div><label for="rn-purok">Purok</label><select id="rn-purok"></select></div>
+      <div><label for="rn-name">New name</label><input id="rn-name" maxlength="40"></div>
+    </div>
+    <button id="rn-save">Rename purok</button>
+    <div class="msg" id="rn-msg" role="status"></div>
   </section>
 
   <section class="card">
@@ -209,6 +218,7 @@ async function loadAreas() {
   [PUROKS, ALL_BARANGAYS] = await Promise.all([getJSON("/api/puroks"), getJSON("/api/barangays")]);
   linkAreaSelects("c-barangay", "c-purok");
   linkAreaSelects("v-barangay", "v-purok");
+  linkAreaSelects("rn-barangay", "rn-purok");
   $("p-barangay").innerHTML = ALL_BARANGAYS.map((x) => `<option>${esc(x.name)}</option>`).join("");
   $("f-barangay").innerHTML = '<option value="">All barangays</option>' +
     barangaysWithPuroks().map((n) => `<option>${esc(n)}</option>`).join("");
@@ -388,6 +398,16 @@ $("p-save").addEventListener("click", async () => {
   const result = await sendJSON("/api/puroks", { barangay: $("p-barangay").value, name: $("p-name").value });
   report($("p-msg"), result, "Purok added.");
   if (result.ok) { $("p-name").value = ""; await loadAreas(); refresh(); }
+});
+
+$("rn-save").addEventListener("click", async () => {
+  const hit = PUROKS.find((x) => x.barangay === $("rn-barangay").value && x.name === $("rn-purok").value);
+  if (!hit) { report($("rn-msg"), { ok: false, data: { error: "choose a purok first" } }); return; }
+  const res = await fetch("/api/puroks/" + hit.id, { method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: $("rn-name").value }) });
+  const data = await res.json().catch(() => ({ error: "request failed" }));
+  report($("rn-msg"), { ok: res.ok, data }, "Purok renamed.");
+  if (res.ok) { $("rn-name").value = ""; await loadAreas(); refresh(); }
 });
 
 const ROLE_LABEL = { officer: "Barangay environment officer", collector: "Garbage collector", enro: "Municipal ENRO" };
