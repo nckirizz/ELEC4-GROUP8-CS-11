@@ -32,3 +32,5 @@ Needs login (any role). Always returns 200.
 - Open-Meteo down but an earlier answer exists: the earlier answer with `"stale": true`.
 
 Source: Open-Meteo (free, no key). 5-second timeout, 30-minute cache. Place is set by `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_PLACE` (defaults: Lingayen).
+
+Note on HTTP 429: Open-Meteo's free plan limits requests per address, and Render shares its outgoing addresses, so the server's own request can be refused. When `/api/weather` answers `available: false`, the dashboard asks Open-Meteo directly from the visitor's browser (their own address, their own limit) and shows that result.
