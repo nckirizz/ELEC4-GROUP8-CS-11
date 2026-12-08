@@ -26,6 +26,12 @@ def create_app(db_path=None, seed=None):
             return redirect("/login")
         return render_template("index.html")
 
+    @app.get("/report")
+    def report_page():
+        if "user_id" not in session:
+            return redirect("/login")
+        return render_template("report.html")
+
     @app.get("/login")
     def login_page():
         if "user_id" in session:

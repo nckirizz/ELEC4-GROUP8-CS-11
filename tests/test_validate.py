@@ -1,6 +1,9 @@
 import unittest
 
-from pipeline.validate import ValidateStage
+from datetime import date
+
+from pipeline.validate import DateRule, ValidateStage
+from pipeline.exceptions import ValidationError
 
 
 def row(**over):
@@ -31,6 +34,16 @@ class TestValidateStage(unittest.TestCase):
     def test_unknown_waste_type_and_bad_date_rejected(self):
         _, rejected = self.stage.process([row(waste_type="plastic"), row(date="2026-13-45")])
         self.assertEqual(len(rejected), 2)
+
+    def test_future_date_is_rejected(self):
+        _, rejected = self.stage.process([row(date="2099-01-01")])
+        self.assertIn("future", rejected[0]["reason"])
+
+    def test_today_allowed_but_tomorrow_rejected(self):
+        rule = DateRule(today=date(2026, 12, 7))
+        rule.check(row(date="2026-12-07"))
+        with self.assertRaises(ValidationError):
+            rule.check(row(date="2026-12-08"))
 
 
 if __name__ == "__main__":

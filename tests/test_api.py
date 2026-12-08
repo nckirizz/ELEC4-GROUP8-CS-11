@@ -38,6 +38,11 @@ class TestApi(unittest.TestCase):
     def test_unknown_waste_type_is_400(self):
         self.assertEqual(self.post({**GOOD, "waste_type": "plastic"}).status_code, 400)
 
+    def test_future_date_is_400(self):
+        res = self.post({**GOOD, "date": "2099-01-01"})
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("future", res.get_json()["error"])
+
     def test_missing_field_is_400(self):
         self.assertEqual(self.post({"date": "2026-11-02"}).status_code, 400)
 

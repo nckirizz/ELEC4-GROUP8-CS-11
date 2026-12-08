@@ -2,15 +2,17 @@
 
 Solid Waste Collection Log and Segregation Compliance Report. ELEC4 (Python), Group 8.
 
+Live demo: https://barangay-waste-log.onrender.com
+
 ## Run locally
 ```
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
-pip list
+python -m pip install -r requirements.txt
+python -m pip list
 python -m unittest discover -s tests -v
 python -m pipeline.run
-flask --app app run --debug
+python -m flask --app app run --debug --port 8080
 ```
 
 (The remaining 17 README sections are filled in as we build.)

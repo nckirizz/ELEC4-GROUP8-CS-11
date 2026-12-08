@@ -11,7 +11,12 @@ All responses are JSON. Errors look like `{"error": "reason"}`.
 | GET | /api/violations | List violations | 200 | |
 | POST | /api/violations | Add a violation (`recorded_on`, `purok`, `violation_type`, optional `description`) | 201 | 400 invalid or unknown purok |
 | GET | /api/summary | Diversion rate, status and violation count per purok | 200 | |
+| GET | /api/reports/months | Months that have collections, newest first | 200 | 401 |
+| GET | /api/reports/monthly | Monthly compliance report: `month=2026-11`. Totals, per-purok diversion, violations | 200 | 400 bad month |
 | GET | /api/pipeline/runs | Latest pipeline run log | 200 | |
 
 Validation reuses the pipeline's Validate and Clean stages, so the API and the
 CSV pipeline accept exactly the same data.
+
+Login: `POST /api/login`, `POST /api/logout`, `GET /api/me`. Every endpoint except
+`/api/health` and `/api/login` needs a login (401). ENRO accounts cannot add data (403).

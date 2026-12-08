@@ -1,5 +1,5 @@
 """Stage 2: Validate. Several Rule classes share one interface (polymorphism)."""
-from datetime import datetime
+from datetime import date, datetime
 
 from pipeline.base import PipelineStage
 from pipeline.exceptions import ValidationError
@@ -55,11 +55,16 @@ class WeightRule(Rule):
 
 
 class DateRule(Rule):
+    def __init__(self, today=None):
+        self._today = today          # tests can pass a fixed "today"
+
     def check(self, row):
         try:
-            parse_date(row["date"])
+            when = parse_date(row["date"])
         except ValueError:
             raise ValidationError("date", "invalid date", row.get("_row")) from None
+        if when > (self._today or date.today()):
+            raise ValidationError("date", "date is in the future", row.get("_row"))
 
 
 class ValidateStage(PipelineStage):
