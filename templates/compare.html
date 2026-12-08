@@ -55,8 +55,8 @@
         <img src="/static/compare/slop-desktop.png" alt="Unreviewed version on desktop: purple gradient page with made-up statistics and a form without labels" loading="lazy">
         <figcaption>Invented numbers (12,450 kg, 98%, 24 barangays), buttons that do nothing, light grey text on white, fields without labels.</figcaption></figure>
       <figure><span class="tag good">Engineered</span>
-        <img src="/static/compare/engineered-desktop.png" alt="Engineered dashboard on desktop: compliance table with bars per purok, forms with labels" loading="lazy">
-        <figcaption>Real figures from the database, compliance status per purok, labelled forms, messages for errors.</figcaption></figure>
+        <img src="/static/compare/engineered-desktop.png" alt="Engineered dashboard on desktop: compliance table with bars per barangay, forms with labels" loading="lazy">
+        <figcaption>Real figures from the database, compliance status per barangay, labelled forms, messages for errors.</figcaption></figure>
     </div>
   </section>
 
@@ -77,8 +77,8 @@
     <div class="pair">
       <div><span class="tag slop">AI slop</span>
 <pre>db.execute(f"INSERT INTO collections
- (date, purok, waste_type, weight_kg)
- VALUES ('{date}', '{purok}',
+ (date, barangay, waste_type, weight_kg)
+ VALUES ('{date}', '{barangay}',
  '{waste_type}', {weight})")</pre>
         <p class="muted">The values go straight into the SQL text. Nothing is checked, so a name with an apostrophe crashes it, and a weight of -5 is saved.</p></div>
       <div><span class="tag good">Engineered</span>

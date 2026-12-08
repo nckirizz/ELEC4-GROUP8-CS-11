@@ -52,7 +52,7 @@
       <div class="arrow">&rarr;</div>
       <div class="stage"><b>4. Store</b><span>Saves new records to SQLite. Records already stored are skipped.</span></div>
       <div class="arrow">&rarr;</div>
-      <div class="stage"><b>5. Process</b><span>Computes each purok's diversion rate and compliance status.</span></div>
+      <div class="stage"><b>5. Process</b><span>Computes each barangay's diversion rate and compliance status.</span></div>
     </div>
     <p class="hint">Rejected rows are never lost silently: each one is logged with its row number and reason.</p>
   </section>
@@ -63,7 +63,7 @@
       <input type="file" id="file" accept=".csv">
       <button class="primary" id="run">Run pipeline</button>
     </div>
-    <p class="hint">Columns: <code>date, purok, waste_type, weight_kg, collector</code>.
+    <p class="hint">Columns: <code>date, barangay, waste_type, weight_kg, collector</code>.
       Try the <a href="/static/sample_upload.csv" download>sample file</a>, which contains some deliberate mistakes.</p>
     <div class="msg" id="result"></div>
   </section>

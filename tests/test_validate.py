@@ -7,7 +7,7 @@ from pipeline.exceptions import ValidationError
 
 
 def row(**over):
-    base = {"_row": 2, "date": "2026-11-02", "purok": "Purok 1",
+    base = {"_row": 2, "date": "2026-11-02", "barangay": "Poblacion",
             "waste_type": "biodegradable", "weight_kg": "10", "collector": "A"}
     base.update(over)
     return base

@@ -11,7 +11,7 @@
     },
     {
       "name": "test_apostrophe_in_text_is_stored_safely",
-      "title": "Text with an apostrophe (O'Brien Street) is stored as plain text",
+      "title": "Text with an apostrophe (O'Brien Street) never crashes the server or the database",
       "category": "security",
       "engineered": true,
       "slop": false
@@ -52,7 +52,7 @@
       "slop": false
     },
     {
-      "name": "test_missing_purok_gets_400_not_a_crash",
+      "name": "test_missing_barangay_gets_400_not_a_crash",
       "title": "A missing field gets a clear 400 answer, not a server crash",
       "category": "errors",
       "engineered": true,
@@ -102,8 +102,8 @@
     },
     "engineered": {
       "files": 14,
-      "lines": 832,
-      "tests": 89
+      "lines": 1058,
+      "tests": 118
     }
   },
   "ui": {
@@ -140,7 +140,7 @@
     {
       "area": "Code structure",
       "slop": "1 file, 48 lines. Page markup, SQL and request handling are mixed in two functions.",
-      "engineered": "14 Python files, 832 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
+      "engineered": "14 Python files, 1058 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
     },
     {
       "area": "Readability",
@@ -180,7 +180,7 @@
     {
       "area": "Tests",
       "slop": "0 tests. Passes 1 of 13 shared checks.",
-      "engineered": "89 unit tests in the project. Passes 13 of 13 shared checks."
+      "engineered": "118 unit tests in the project. Passes 13 of 13 shared checks."
     },
     {
       "area": "Documentation",

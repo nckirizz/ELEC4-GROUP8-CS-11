@@ -4,7 +4,7 @@ from pipeline.clean import CleanStage
 
 
 def row(**over):
-    base = {"_row": 2, "date": "11/03/2026", "purok": " purok 3 ",
+    base = {"_row": 2, "date": "11/03/2026", "barangay": " maniboc ",
             "waste_type": "Special", "weight_kg": "12", "collector": "A"}
     base.update(over)
     return base
@@ -13,7 +13,7 @@ def row(**over):
 class TestCleanStage(unittest.TestCase):
     def test_normalizes_fields(self):
         kept, _ = CleanStage().process([row()])
-        self.assertEqual(kept[0]["purok"], "Purok 3")
+        self.assertEqual(kept[0]["barangay"], "Maniboc")
         self.assertEqual(kept[0]["waste_type"], "special")
         self.assertEqual(kept[0]["date"], "2026-11-03")
         self.assertEqual(kept[0]["weight_kg"], 12.0)

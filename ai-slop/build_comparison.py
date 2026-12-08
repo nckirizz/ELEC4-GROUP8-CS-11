@@ -103,10 +103,10 @@ def capture_ui():
             print("Could not start the two servers; skipping screenshots.")
             return None
         # a few real rows so the slop table is not empty
-        for row in [("2026-11-02", "Purok 1", "biodegradable", "120.5"),
-                    ("2026-11-03", "Purok 2", "recyclable", "45"),
-                    ("2026-11-04", "Purok 3", "residual", "88.2")]:
-            body = urllib.parse.urlencode(dict(zip(("date", "purok", "waste_type", "weight_kg"), row))).encode()
+        for row in [("2026-11-02", "Poblacion", "biodegradable", "120.5"),
+                    ("2026-11-03", "Pangapisan North", "recyclable", "45"),
+                    ("2026-11-04", "Maniboc", "residual", "88.2")]:
+            body = urllib.parse.urlencode(dict(zip(("date", "barangay", "waste_type", "weight_kg"), row))).encode()
             urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8101/add", data=body))
 
         ui = {"slop": {}, "engineered": {}}

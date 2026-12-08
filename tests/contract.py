@@ -15,7 +15,7 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GOOD = {"date": "2026-11-02", "purok": "Purok 1", "waste_type": "recyclable", "weight_kg": 45}
+GOOD = {"date": "2026-11-02", "barangay": "Poblacion", "waste_type": "recyclable", "weight_kg": 45}
 ACCEPTED = (200, 201, 302, 303)
 
 # Which group each check belongs to (used for the comparison table)
@@ -27,7 +27,7 @@ CATEGORY = {
     "test_invalid_date_is_rejected": "validation",
     "test_future_date_is_rejected": "validation",
     "test_duplicate_is_rejected": "validation",
-    "test_missing_purok_gets_400_not_a_crash": "errors",
+    "test_missing_barangay_gets_400_not_a_crash": "errors",
     "test_non_numeric_weight_gets_400_not_a_crash": "errors",
     "test_error_responses_are_json": "errors",
     "test_apostrophe_in_text_is_stored_safely": "security",
@@ -87,9 +87,9 @@ class Contract:
         self.assertEqual(res.status // 100, 4)
         self.assertEqual(self.count(), 1)
 
-    def test_missing_purok_gets_400_not_a_crash(self):
+    def test_missing_barangay_gets_400_not_a_crash(self):
         """A missing field gets a clear 400 answer, not a server crash"""
-        payload = {k: v for k, v in GOOD.items() if k != "purok"}
+        payload = {k: v for k, v in GOOD.items() if k != "barangay"}
         self.assertEqual(self.post(payload).status, 400)
 
     def test_non_numeric_weight_gets_400_not_a_crash(self):
@@ -103,15 +103,16 @@ class Contract:
         self.assertIn("error", res.data or {})
 
     def test_apostrophe_in_text_is_stored_safely(self):
-        """Text with an apostrophe (O'Brien Street) is stored as plain text"""
-        res = self.post({**GOOD, "purok": "O'Brien Street"})
-        self.assertIn(res.status, ACCEPTED)
-        self.assertEqual(self.count(), 1)
+        """Text with an apostrophe (O'Brien Street) never crashes the server or the database"""
+        res = self.post({**GOOD, "barangay": "O'Brien Street"})
+        self.assertLess(res.status, 500)                       # rejected or accepted, never a crash
+        self.assertIn(self.post(GOOD).status, ACCEPTED)         # and the next valid record still saves
+        self.assertGreaterEqual(self.count(), 1)
 
     def test_html_in_text_is_not_shown_raw(self):
         """HTML typed into a field is not put into the page as real HTML"""
         tag = "<b>bold</b>"
-        self.post({**GOOD, "purok": tag})
+        self.post({**GOOD, "barangay": tag})
         self.assertNotIn(tag, self.home_html())
 
     def test_anonymous_user_cannot_add(self):

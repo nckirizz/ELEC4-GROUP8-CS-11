@@ -55,12 +55,13 @@
     <button id="logout" class="small">Log out</button>
   </div>
   <h1>Solid Waste Collection Log and Segregation Compliance Report</h1>
-  <p class="sub">Barangay Waste Log (CS-11). Diversion rate = biodegradable + recyclable share of total weight.</p>
+  <p class="sub">Barangay Waste Log (CS-11) for the 32 barangays of Lingayen, Pangasinan. Diversion rate = biodegradable + recyclable share of total weight.</p>
+  <p class="sub" id="sample-note" style="border-left:3px solid var(--bad);padding-left:8px">Sample data for demonstration only. The collection and violation figures are made up and do not describe the real barangays.</p>
 
   <section class="card">
-    <h2>Compliance by purok</h2>
+    <h2>Compliance by barangay</h2>
     <div class="scroll"><table>
-      <thead><tr><th>Purok</th><th>Total kg</th><th>Diversion</th><th class="barcell"></th><th>Violations</th><th>Status</th></tr></thead>
+      <thead><tr><th>Barangay</th><th>Total kg</th><th>Diversion</th><th class="barcell"></th><th>Violations</th><th>Status</th></tr></thead>
       <tbody id="summary"><tr><td colspan="6">Loading...</td></tr></tbody>
     </table></div>
   </section>
@@ -75,7 +76,7 @@
     <h2>Add a collection</h2>
     <div class="grid">
       <div><label for="c-date">Date</label><input id="c-date" type="date"></div>
-      <div><label for="c-purok">Purok</label><input id="c-purok" placeholder="Purok 1"></div>
+      <div><label for="c-barangay">Barangay</label><select id="c-barangay" class="areas"></select></div>
       <div><label for="c-type">Waste type</label>
         <select id="c-type"><option>biodegradable</option><option>recyclable</option>
         <option>residual</option><option>special</option></select></div>
@@ -89,7 +90,7 @@
     <h2>Log a segregation violation</h2>
     <div class="grid">
       <div><label for="v-date">Date</label><input id="v-date" type="date"></div>
-      <div><label for="v-purok">Purok</label><input id="v-purok" placeholder="Purok 1"></div>
+      <div><label for="v-barangay">Barangay</label><select id="v-barangay" class="areas"></select></div>
       <div><label for="v-type">Violation</label><input id="v-type" placeholder="Mixed waste"></div>
       <div><label for="v-desc">Notes</label><input id="v-desc"></div>
     </div>
@@ -100,7 +101,7 @@
   <section class="card">
     <h2>Recent collections</h2>
     <div class="scroll"><table>
-      <thead><tr><th>Date</th><th>Purok</th><th>Type</th><th>kg</th><th class="actcol">Actions</th></tr></thead>
+      <thead><tr><th>Date</th><th>Barangay</th><th>Type</th><th>kg</th><th class="actcol">Actions</th></tr></thead>
       <tbody id="recent"></tbody>
     </table></div>
     <div class="msg" id="t-msg" role="status"></div>
@@ -109,7 +110,7 @@
   <section class="card">
     <h2>Recent violations</h2>
     <div class="scroll"><table>
-      <thead><tr><th>Date</th><th>Purok</th><th>Violation</th><th class="hm">Notes</th><th>Status</th><th class="actcol">Actions</th></tr></thead>
+      <thead><tr><th>Date</th><th>Barangay</th><th>Violation</th><th class="hm">Notes</th><th>Status</th><th class="actcol">Actions</th></tr></thead>
       <tbody id="viol"></tbody>
     </table></div>
   </section>
@@ -118,7 +119,7 @@
 <dialog id="dlg-c">
   <h2>Edit collection</h2>
   <label for="ec-date">Date</label><input id="ec-date" type="date">
-  <label for="ec-purok">Purok</label><input id="ec-purok">
+  <label for="ec-barangay">Barangay</label><select id="ec-barangay" class="areas"></select>
   <label for="ec-type">Waste type</label>
   <select id="ec-type"><option>biodegradable</option><option>recyclable</option><option>residual</option><option>special</option></select>
   <label for="ec-kg">Weight (kg)</label><input id="ec-kg" type="number" step="0.1" min="0">
@@ -129,7 +130,7 @@
 <dialog id="dlg-v">
   <h2>Edit violation</h2>
   <label for="ev-date">Date</label><input id="ev-date" type="date">
-  <label for="ev-purok">Purok</label><input id="ev-purok">
+  <label for="ev-barangay">Barangay</label><select id="ev-barangay" class="areas"></select>
   <label for="ev-type">Violation</label><input id="ev-type">
   <label for="ev-desc">Notes</label><input id="ev-desc">
   <label class="chk"><input id="ev-resolved" type="checkbox"> Resolved</label>
@@ -158,6 +159,14 @@ async function sendJSON(url, body) {
   return { ok: res.ok, data: await res.json() };
 }
 
+let AREAS = [];
+async function loadAreas() {
+  AREAS = await getJSON("/api/barangays");
+  document.querySelectorAll("select.areas").forEach((s) => {
+    s.innerHTML = AREAS.map((a) => `<option>${esc(a.name)}</option>`).join("");
+  });
+}
+
 let ME = null, collectionRows = [], violationRows = [];
 
 function actionCells(kind, id) {
@@ -176,16 +185,16 @@ async function refresh() {
     getJSON("/api/summary"), getJSON("/api/collections?limit=10"), getJSON("/api/violations")]);
   collectionRows = recent; violationRows = violations.slice(0, 10);
   $("summary").innerHTML = summary.length ? summary.map((s) =>
-    `<tr><td>${esc(s.purok)}</td><td>${esc(s.total_kg)}</td><td>${esc(s.diversion_rate)}%</td>
+    `<tr><td>${esc(s.barangay)}</td><td>${esc(s.total_kg)}</td><td>${esc(s.diversion_rate)}%</td>
      <td class="barcell"><div class="bar"><span style="width:${Math.min(s.diversion_rate, 100)}%"></span></div></td>
      <td>${esc(s.violations)}</td>
      <td class="${s.status === "compliant" ? "compliant" : "needs"}">${esc(s.status)}</td></tr>`).join("")
     : '<tr><td colspan="6">No data yet. Add a collection below.</td></tr>';
   $("recent").innerHTML = collectionRows.map((r) =>
-    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td>${actionCells("c", r.id)}</tr>`).join("")
+    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.barangay)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td>${actionCells("c", r.id)}</tr>`).join("")
     || '<tr><td colspan="5">No collections yet.</td></tr>';
   $("viol").innerHTML = violationRows.map((v) =>
-    `<tr><td>${esc(v.recorded_on)}</td><td>${esc(v.purok)}</td><td>${esc(v.violation_type)}</td><td class="hm">${esc(v.description || "")}</td>
+    `<tr><td>${esc(v.recorded_on)}</td><td>${esc(v.barangay)}</td><td>${esc(v.violation_type)}</td><td class="hm">${esc(v.description || "")}</td>
      <td>${v.resolved ? "resolved" : "open"}</td>${actionCells("v", v.id)}</tr>`).join("")
     || '<tr><td colspan="6">No violations logged.</td></tr>';
 }
@@ -194,7 +203,7 @@ document.addEventListener("click", async (ev) => {
   const d = ev.target.dataset;
   if (d.editC) {
     const r = collectionRows.find((x) => x.id === Number(d.editC));
-    $("ec-date").value = r.collected_on; $("ec-purok").value = r.purok; $("ec-type").value = r.waste_type;
+    $("ec-date").value = r.collected_on; $("ec-barangay").value = r.barangay; $("ec-type").value = r.waste_type;
     $("ec-kg").value = r.weight_kg; $("ec-msg").textContent = ""; $("dlg-c").dataset.id = r.id; $("dlg-c").showModal();
   } else if (d.delC) {
     if (!confirm("Delete this collection record? This cannot be undone.")) return;
@@ -202,7 +211,7 @@ document.addEventListener("click", async (ev) => {
     report($("t-msg"), res, "Collection deleted."); if (res.ok) refresh();
   } else if (d.editV) {
     const v = violationRows.find((x) => x.id === Number(d.editV));
-    $("ev-date").value = v.recorded_on; $("ev-purok").value = v.purok; $("ev-type").value = v.violation_type;
+    $("ev-date").value = v.recorded_on; $("ev-barangay").value = v.barangay; $("ev-type").value = v.violation_type;
     $("ev-desc").value = v.description || ""; $("ev-resolved").checked = !!v.resolved; $("ev-msg").textContent = "";
     $("dlg-v").dataset.id = v.id; $("dlg-v").showModal();
   } else if (d.delV) {
@@ -217,14 +226,14 @@ $("ev-cancel").addEventListener("click", () => $("dlg-v").close());
 
 $("ec-save").addEventListener("click", async () => {
   const res = await sendMethod("PUT", "/api/collections/" + $("dlg-c").dataset.id, {
-    date: $("ec-date").value, purok: $("ec-purok").value, waste_type: $("ec-type").value, weight_kg: $("ec-kg").value });
+    date: $("ec-date").value, barangay: $("ec-barangay").value, waste_type: $("ec-type").value, weight_kg: $("ec-kg").value });
   if (!res.ok) { $("ec-msg").textContent = res.data.error; return; }
   $("dlg-c").close(); report($("t-msg"), res, "Collection updated."); refresh();
 });
 
 $("ev-save").addEventListener("click", async () => {
   const res = await sendMethod("PUT", "/api/violations/" + $("dlg-v").dataset.id, {
-    recorded_on: $("ev-date").value, purok: $("ev-purok").value, violation_type: $("ev-type").value,
+    recorded_on: $("ev-date").value, barangay: $("ev-barangay").value, violation_type: $("ev-type").value,
     description: $("ev-desc").value, resolved: $("ev-resolved").checked });
   if (!res.ok) { $("ev-msg").textContent = res.data.error; return; }
   $("dlg-v").close(); report($("t-msg"), res, "Violation updated."); refresh();
@@ -284,7 +293,7 @@ function report(el, result, okText) {
 
 $("c-save").addEventListener("click", async () => {
   const result = await sendJSON("/api/collections", {
-    date: $("c-date").value, purok: $("c-purok").value,
+    date: $("c-date").value, barangay: $("c-barangay").value,
     waste_type: $("c-type").value, weight_kg: $("c-kg").value });
   report($("c-msg"), result, "Collection saved.");
   if (result.ok) refresh();
@@ -292,7 +301,7 @@ $("c-save").addEventListener("click", async () => {
 
 $("v-save").addEventListener("click", async () => {
   const result = await sendJSON("/api/violations", {
-    recorded_on: $("v-date").value, purok: $("v-purok").value,
+    recorded_on: $("v-date").value, barangay: $("v-barangay").value,
     violation_type: $("v-type").value, description: $("v-desc").value });
   report($("v-msg"), result, "Violation saved.");
   if (result.ok) refresh();
@@ -316,6 +325,7 @@ async function init() {
     $("forms-collection").style.display = "none";
     $("forms-violation").style.display = "none";
   }
+  await loadAreas();
   refresh();
   loadWeather();
 }

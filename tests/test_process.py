@@ -3,8 +3,8 @@ import unittest
 from pipeline.process import ProcessStage
 
 
-def row(purok="Purok 1", kind="biodegradable", kg=10.0):
-    return {"purok": purok, "waste_type": kind, "weight_kg": kg}
+def row(barangay="Poblacion", kind="biodegradable", kg=10.0):
+    return {"barangay": barangay, "waste_type": kind, "weight_kg": kg}
 
 
 class TestProcessStage(unittest.TestCase):
@@ -25,10 +25,10 @@ class TestProcessStage(unittest.TestCase):
         out, _ = ProcessStage(target=50).process(rows)
         self.assertEqual(out[0]["status"], "needs improvement")
 
-    def test_one_summary_per_purok_sorted(self):
-        rows = [row("Purok 2"), row("Purok 1"), row("Purok 2")]
+    def test_one_summary_per_barangay_sorted(self):
+        rows = [row("Pangapisan North"), row("Poblacion"), row("Pangapisan North")]
         out, _ = ProcessStage().process(rows)
-        self.assertEqual([s["purok"] for s in out], ["Purok 1", "Purok 2"])
+        self.assertEqual([s["barangay"] for s in out], ["Pangapisan North", "Poblacion"])
 
     def test_empty_input(self):
         self.assertEqual(ProcessStage().process([]), ([], []))

@@ -9,7 +9,7 @@ from pipeline.store import StoreStage
 
 
 def row(**over):
-    base = {"_row": 2, "date": "2026-11-02", "purok": "Purok 1",
+    base = {"_row": 2, "date": "2026-11-02", "barangay": "Poblacion",
             "waste_type": "recyclable", "weight_kg": 45.0}
     base.update(over)
     return base
@@ -24,12 +24,19 @@ class TestStoreStage(unittest.TestCase):
         with closing(get_connection(self.db)) as conn:
             return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
-    def test_saves_rows_and_creates_purok_once(self):
+    def test_unknown_barangay_is_rejected_with_a_reason_and_not_created(self):
+        kept, rejected = StoreStage(self.db).process([row(barangay="Atlantis")])
+        self.assertEqual(kept, [])
+        self.assertEqual(rejected[0]["reason"], "unknown barangay: Atlantis")
+        self.assertEqual(self.count("collections"), 0)
+        self.assertEqual(self.count("barangays"), 32)
+
+    def test_saves_rows_without_adding_barangays(self):
         kept, rejected = StoreStage(self.db).process(
             [row(), row(waste_type="residual", weight_kg=10.0)])
         self.assertEqual((len(kept), len(rejected)), (2, 0))
         self.assertEqual(self.count("collections"), 2)
-        self.assertEqual(self.count("puroks"), 1)
+        self.assertEqual(self.count("barangays"), 32)
 
     def test_second_run_rejects_already_stored(self):
         StoreStage(self.db).process([row()])
