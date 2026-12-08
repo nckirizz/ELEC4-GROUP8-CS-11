@@ -26,6 +26,33 @@ class TestPuroks(Base):
                                "purok": "Purok 1", "waste_type": "recyclable", "weight_kg": 10})
         self.assertEqual(res.status_code, 201)
 
+    def test_officer_can_rename_a_purok_and_old_records_follow(self):
+        self.login("officer")
+        puroks = self.client.get("/api/puroks?barangay=Maniboc").get_json()
+        target = next(p for p in puroks if p["name"] == "Purok 3")
+        self.client.post("/api/collections", json={"date": "2026-11-02", "barangay": "Maniboc",
+                         "purok": "Purok 3", "waste_type": "recyclable", "weight_kg": 10})
+        before = self.client.get("/api/collections?barangay=Maniboc&purok=Purok 3").get_json()
+        res = self.client.put("/api/puroks/%d" % target["id"], json={"name": "purok 3 (mayor street area)"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.get_json()["name"], "Purok 3 (Mayor Street Area)")
+        after = self.client.get("/api/collections?barangay=Maniboc&purok=Purok 3 (Mayor Street Area)").get_json()
+        self.assertEqual(len(after), len(before))
+        self.assertTrue(after)
+
+    def test_rename_purok_validation_and_roles(self):
+        self.login("officer")
+        puroks = self.client.get("/api/puroks?barangay=Maniboc").get_json()
+        one, two = puroks[0], puroks[1]
+        self.assertEqual(self.client.put("/api/puroks/%d" % one["id"], json={"name": ""}).status_code, 400)
+        self.assertEqual(self.client.put("/api/puroks/%d" % one["id"], json={"name": "x" * 41}).status_code, 400)
+        self.assertEqual(self.client.put("/api/puroks/%d" % one["id"], json={"name": two["name"]}).status_code, 409)
+        self.assertEqual(self.client.put("/api/puroks/99999", json={"name": "Purok 9"}).status_code, 404)
+        self.assertEqual(self.client.put("/api/puroks/%d" % one["id"], data="x").status_code, 400)
+        self.client.post("/api/logout")
+        self.login("collector")
+        self.assertEqual(self.client.put("/api/puroks/%d" % one["id"], json={"name": "Z"}).status_code, 403)
+
     def test_add_purok_validation_duplicates_and_roles(self):
         self.login("officer")
         self.assertEqual(self.client.post("/api/puroks", json={"barangay": "Maniboc", "name": "Purok 1"}).status_code, 409)

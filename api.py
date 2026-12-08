@@ -134,6 +134,29 @@ def add_purok():
     return jsonify({"id": cur.lastrowid, "barangay": barangay, "name": name}), 201
 
 
+@api.put("/puroks/<int:purok_id>")
+@roles_required("officer")
+def rename_purok(purok_id):
+    """Rename a purok. Its collections, violations and routes keep pointing at it (they use the id)."""
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    name = _name(data.get("name", ""))
+    if not 1 <= len(name) <= 40:
+        return _error("a purok name of 1 to 40 characters is required", 400)
+    with closing(_db()) as conn:
+        row = conn.execute("SELECT p.id, p.barangay_id, b.name AS barangay FROM puroks p "
+                           "JOIN barangays b ON b.id = p.barangay_id WHERE p.id = ?", (purok_id,)).fetchone()
+        if not row:
+            return _error("purok not found", 404)
+        try:
+            conn.execute("UPDATE puroks SET name = ? WHERE id = ?", (name, purok_id))
+        except sqlite3.IntegrityError:
+            return _error("that purok already exists in this barangay", 409)
+        conn.commit()
+    return jsonify({"id": purok_id, "barangay": row["barangay"], "name": name}), 200
+
+
 @api.get("/collections")
 @login_required
 def list_collections():

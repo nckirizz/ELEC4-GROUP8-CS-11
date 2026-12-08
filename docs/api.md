@@ -39,9 +39,9 @@ Note on HTTP 429: Open-Meteo's free plan limits requests per address, and Render
 
 | Method | Path | Role | Body | Success | Errors |
 |---|---|---|---|---|---|
-| PUT | /api/collections/<id> | officer | date, barangay, waste_type, weight_kg | 200 updated record | 400 invalid, 404 not found, 409 duplicate |
+| PUT | /api/collections/<id> | officer | date, barangay, purok, waste_type, weight_kg | 200 updated record | 400 invalid, 404 not found, 409 duplicate |
 | DELETE | /api/collections/<id> | officer | none | 200 `{"deleted": id}` | 404 |
-| PUT | /api/violations/<id> | officer | recorded_on, barangay, violation_type, description, resolved | 200 updated record | 400, 404 |
+| PUT | /api/violations/<id> | officer | recorded_on, barangay, purok, violation_type, description, resolved | 200 updated record | 400, 404 |
 | DELETE | /api/violations/<id> | officer | none | 200 `{"deleted": id}` | 404 |
 | GET | /api/users | officer | none | 200 list (no password data) | 401, 403 |
 | POST | /api/users | officer | username, full_name, role, password | 201 new user | 400 invalid, 409 username taken |
@@ -49,3 +49,18 @@ Note on HTTP 429: Open-Meteo's free plan limits requests per address, and Render
 | DELETE | /api/users/<id> | officer | none | 200 | 404, 409 yourself or last officer |
 
 Every error uses one format: `{"error": "message"}`. Usernames are lowercase letters, numbers, dot or underscore (3 to 30). Passwords are 8 to 72 characters and are stored hashed.
+
+## Barangays, puroks and routes
+
+Each barangay has puroks. Collections, violations and routes point at a purok.
+
+| Method | Path | Role | Body | Success | Errors |
+|---|---|---|---|---|---|
+| GET | /api/barangays | any | - | 200 list with purok counts | 401 |
+| GET | /api/puroks?barangay= | any | - | 200 list | 401 |
+| POST | /api/puroks | officer | barangay, name | 201 created | 400 invalid, 403, 409 duplicate |
+| PUT | /api/puroks/<id> | officer | name | 200 renamed (old records keep following it) | 400, 403, 404, 409 duplicate |
+| GET | /api/routes?barangay=&mine=1 | any | - | 200 list | 401 |
+| POST | /api/routes | officer | name, barangay, purok, day, stops, collector_id | 201 created | 400 invalid, 403 |
+| PUT | /api/routes/<id> | officer | same as POST | 200 | 400, 403, 404 |
+| DELETE | /api/routes/<id> | officer | - | 200 | 403, 404 |
