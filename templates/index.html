@@ -38,12 +38,19 @@
     .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
     .top a { color:var(--good); text-decoration:none; font-weight:600; }
     button.small { width:auto; margin:0; padding:5px 12px; background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:400; }
+    @media (max-width:600px) { .hm { display:none; } }
+    .actcol { display:none; } body.officer .actcol { display:table-cell; white-space:nowrap; }
+    button.danger { color:var(--bad); border-color:var(--bad); } button.small + button.small { margin-left:4px; }
+    dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; width:min(460px,92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.5); } dialog .row { display:flex; gap:8px; margin-top:12px; }
+    dialog .row button { margin:0; } dialog label { margin-top:8px; } dialog .chk { display:flex; align-items:center; gap:8px; }
+    dialog .chk input { width:auto; }
   </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <nav><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a></nav>
+    <nav><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a><a href="/users" id="nav-users" style="display:none">Users</a></nav>
     <span id="who"></span>
     <button id="logout" class="small">Log out</button>
   </div>
@@ -93,11 +100,42 @@
   <section class="card">
     <h2>Recent collections</h2>
     <div class="scroll"><table>
-      <thead><tr><th>Date</th><th>Purok</th><th>Type</th><th>kg</th></tr></thead>
+      <thead><tr><th>Date</th><th>Purok</th><th>Type</th><th>kg</th><th class="actcol">Actions</th></tr></thead>
       <tbody id="recent"></tbody>
+    </table></div>
+    <div class="msg" id="t-msg" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent violations</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Date</th><th>Purok</th><th>Violation</th><th class="hm">Notes</th><th>Status</th><th class="actcol">Actions</th></tr></thead>
+      <tbody id="viol"></tbody>
     </table></div>
   </section>
 </main>
+
+<dialog id="dlg-c">
+  <h2>Edit collection</h2>
+  <label for="ec-date">Date</label><input id="ec-date" type="date">
+  <label for="ec-purok">Purok</label><input id="ec-purok">
+  <label for="ec-type">Waste type</label>
+  <select id="ec-type"><option>biodegradable</option><option>recyclable</option><option>residual</option><option>special</option></select>
+  <label for="ec-kg">Weight (kg)</label><input id="ec-kg" type="number" step="0.1" min="0">
+  <div class="msg err" id="ec-msg"></div>
+  <div class="row"><button id="ec-save" style="background:var(--good);color:#fff;border:0;font-weight:600">Save changes</button><button id="ec-cancel">Cancel</button></div>
+</dialog>
+
+<dialog id="dlg-v">
+  <h2>Edit violation</h2>
+  <label for="ev-date">Date</label><input id="ev-date" type="date">
+  <label for="ev-purok">Purok</label><input id="ev-purok">
+  <label for="ev-type">Violation</label><input id="ev-type">
+  <label for="ev-desc">Notes</label><input id="ev-desc">
+  <label class="chk"><input id="ev-resolved" type="checkbox"> Resolved</label>
+  <div class="msg err" id="ev-msg"></div>
+  <div class="row"><button id="ev-save" style="background:var(--good);color:#fff;border:0;font-weight:600">Save changes</button><button id="ev-cancel">Cancel</button></div>
+</dialog>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -120,17 +158,77 @@ async function sendJSON(url, body) {
   return { ok: res.ok, data: await res.json() };
 }
 
+let ME = null, collectionRows = [], violationRows = [];
+
+function actionCells(kind, id) {
+  return `<td class="actcol"><button class="small" data-edit-${kind}="${id}">Edit</button>
+          <button class="small danger" data-del-${kind}="${id}">Delete</button></td>`;
+}
+
+async function sendMethod(method, url, body) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" },
+                                 body: body ? JSON.stringify(body) : undefined });
+  return { ok: res.ok, data: await res.json() };
+}
+
 async function refresh() {
-  const [summary, recent] = await Promise.all([getJSON("/api/summary"), getJSON("/api/collections?limit=10")]);
+  const [summary, recent, violations] = await Promise.all([
+    getJSON("/api/summary"), getJSON("/api/collections?limit=10"), getJSON("/api/violations")]);
+  collectionRows = recent; violationRows = violations.slice(0, 10);
   $("summary").innerHTML = summary.length ? summary.map((s) =>
     `<tr><td>${esc(s.purok)}</td><td>${esc(s.total_kg)}</td><td>${esc(s.diversion_rate)}%</td>
      <td class="barcell"><div class="bar"><span style="width:${Math.min(s.diversion_rate, 100)}%"></span></div></td>
      <td>${esc(s.violations)}</td>
      <td class="${s.status === "compliant" ? "compliant" : "needs"}">${esc(s.status)}</td></tr>`).join("")
     : '<tr><td colspan="6">No data yet. Add a collection below.</td></tr>';
-  $("recent").innerHTML = recent.map((r) =>
-    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td></tr>`).join("");
+  $("recent").innerHTML = collectionRows.map((r) =>
+    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td>${actionCells("c", r.id)}</tr>`).join("")
+    || '<tr><td colspan="5">No collections yet.</td></tr>';
+  $("viol").innerHTML = violationRows.map((v) =>
+    `<tr><td>${esc(v.recorded_on)}</td><td>${esc(v.purok)}</td><td>${esc(v.violation_type)}</td><td class="hm">${esc(v.description || "")}</td>
+     <td>${v.resolved ? "resolved" : "open"}</td>${actionCells("v", v.id)}</tr>`).join("")
+    || '<tr><td colspan="6">No violations logged.</td></tr>';
 }
+
+document.addEventListener("click", async (ev) => {
+  const d = ev.target.dataset;
+  if (d.editC) {
+    const r = collectionRows.find((x) => x.id === Number(d.editC));
+    $("ec-date").value = r.collected_on; $("ec-purok").value = r.purok; $("ec-type").value = r.waste_type;
+    $("ec-kg").value = r.weight_kg; $("ec-msg").textContent = ""; $("dlg-c").dataset.id = r.id; $("dlg-c").showModal();
+  } else if (d.delC) {
+    if (!confirm("Delete this collection record? This cannot be undone.")) return;
+    const res = await sendMethod("DELETE", "/api/collections/" + d.delC);
+    report($("t-msg"), res, "Collection deleted."); if (res.ok) refresh();
+  } else if (d.editV) {
+    const v = violationRows.find((x) => x.id === Number(d.editV));
+    $("ev-date").value = v.recorded_on; $("ev-purok").value = v.purok; $("ev-type").value = v.violation_type;
+    $("ev-desc").value = v.description || ""; $("ev-resolved").checked = !!v.resolved; $("ev-msg").textContent = "";
+    $("dlg-v").dataset.id = v.id; $("dlg-v").showModal();
+  } else if (d.delV) {
+    if (!confirm("Delete this violation? This cannot be undone.")) return;
+    const res = await sendMethod("DELETE", "/api/violations/" + d.delV);
+    report($("t-msg"), res, "Violation deleted."); if (res.ok) refresh();
+  }
+});
+
+$("ec-cancel").addEventListener("click", () => $("dlg-c").close());
+$("ev-cancel").addEventListener("click", () => $("dlg-v").close());
+
+$("ec-save").addEventListener("click", async () => {
+  const res = await sendMethod("PUT", "/api/collections/" + $("dlg-c").dataset.id, {
+    date: $("ec-date").value, purok: $("ec-purok").value, waste_type: $("ec-type").value, weight_kg: $("ec-kg").value });
+  if (!res.ok) { $("ec-msg").textContent = res.data.error; return; }
+  $("dlg-c").close(); report($("t-msg"), res, "Collection updated."); refresh();
+});
+
+$("ev-save").addEventListener("click", async () => {
+  const res = await sendMethod("PUT", "/api/violations/" + $("dlg-v").dataset.id, {
+    recorded_on: $("ev-date").value, purok: $("ev-purok").value, violation_type: $("ev-type").value,
+    description: $("ev-desc").value, resolved: $("ev-resolved").checked });
+  if (!res.ok) { $("ev-msg").textContent = res.data.error; return; }
+  $("dlg-v").close(); report($("t-msg"), res, "Violation updated."); refresh();
+});
 
 const RAIN_MM_WARNING = 5;
 const WX_CODES = {0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Light drizzle",53:"Drizzle",
@@ -211,7 +309,9 @@ async function init() {
   const res = await fetch("/api/me");
   if (!res.ok) { window.location = "/login"; return; }
   const me = await res.json();
+  ME = me;
   $("who").textContent = me.name + " (" + (ROLE_LABEL[me.role] || me.role) + ")";
+  if (me.role === "officer") { document.body.classList.add("officer"); $("nav-users").style.display = ""; }
   if (me.role === "enro") {
     $("forms-collection").style.display = "none";
     $("forms-violation").style.display = "none";
