@@ -32,13 +32,11 @@
     .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
     td:first-child { white-space:nowrap; }
   </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{% include "_nav.html" %}
 <main>
-  <div class="top">
-    <nav><a href="/">Dashboard</a><a href="/routes">Routes</a><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a></nav>
-    <span id="who"></span>
-  </div>
   <h1>User accounts</h1>
   <p class="sub">Officers add, edit and remove accounts. Passwords are stored hashed and are never shown.</p>
 

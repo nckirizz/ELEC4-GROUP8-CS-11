@@ -39,6 +39,14 @@
     .top a { color:var(--good); text-decoration:none; font-weight:600; }
     button.small { width:auto; margin:0; padding:5px 12px; background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:400; }
     @media (max-width:600px) { .hm { display:none; } }
+    .collector-only, .only-collector, .only-officer, .only-enro, .only-enro-link { display:none; }
+    .role-collector .collector-only { display:block; } .role-collector .only-collector { display:inline; }
+    .role-officer .only-officer { display:inline; } .role-enro .only-enro { display:inline; } .hello .only-enro-link { display:none; } .role-enro .hello .only-enro-link, .role-officer .hello .only-enro-link { display:inline-block; }
+    .role-collector .overview, .role-enro .entry { display:none; }
+    .role-collector main { display:flex; flex-direction:column; }
+    .role-collector main > .hello { order:0; } .role-collector main > .collector-only { order:1; }
+    .role-collector main > .entry { order:2; } .role-collector main > #weather-card { order:3; } .role-collector main > #sample-note { order:9; }
+    .role-collector main > section { order:4; }
     .officer-only { display:none; } body.officer .officer-only { display:block; }
     .actcol { display:none; } body.officer .actcol { display:table-cell; white-space:nowrap; }
     button.danger { color:var(--bad); border-color:var(--bad); } button.small + button.small { margin-left:4px; }
@@ -47,19 +55,39 @@
     dialog .row button { margin:0; } dialog label { margin-top:8px; } dialog .chk { display:flex; align-items:center; gap:8px; }
     dialog .chk input { width:auto; }
   </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
+<body class="role-{{ session.get('role', '') }}">
+{% include "_nav.html" %}
 <main>
-  <div class="top">
-    <nav><a href="/routes">Routes</a><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a><a href="/architecture">Architecture</a><a href="/users" id="nav-users" style="display:none">Users</a></nav>
-    <span id="who"></span>
-    <button id="logout" class="small">Log out</button>
+  <div class="hello">
+    <div>
+      <h1 id="greeting">Hi, {{ (session.get("name") or "").split(" ")[0] }}</h1>
+      <p class="sub role-line">
+        <span class="only-collector">Log what you collected today and report segregation problems. Your assigned routes are below.</span>
+        <span class="only-officer">Solid Waste Collection Log and Segregation Compliance Report for Lingayen: barangay, then purok.</span>
+        <span class="only-enro">Read-only view for the municipal ENRO: compliance by barangay and purok.</span>
+      </p>
+    </div>
+    <a class="plate no-print only-enro-link" href="/report" style="text-decoration:none;padding:8px 14px">Monthly report</a>
   </div>
-  <h1>Solid Waste Collection Log and Segregation Compliance Report</h1>
-  <p class="sub">Barangay Waste Log (CS-11) for Lingayen, Pangasinan: barangay, then purok. The 32 barangays are listed; four have sample puroks and data. Diversion rate = biodegradable + recyclable share of total weight.</p>
+
+  <div class="kpis overview" aria-label="Summary">
+    <div class="kpi"><span>Collected (all months)</span><b id="k-kg">-</b></div>
+    <div class="kpi good"><span>Diversion rate (target 50%*)</span><b id="k-rate">-</b></div>
+    <div class="kpi bad"><span>Puroks needing improvement</span><b id="k-needs">-</b></div>
+    <div class="kpi warn"><span>Open violations</span><b id="k-open">-</b></div>
+  </div>
+  <p class="sub overview" style="font-size:.82rem;margin:-6px 0 14px">Diversion rate = biodegradable + recyclable share of total weight. *The 50% target is this group's assumption; RA 9003 requires LGUs to divert at least 25%.</p>
+
+  <section class="card collector-only" id="my-route">
+    <h2>Today's route <span class="sub" id="route-day"></span></h2>
+    <div id="route-body">Loading...</div>
+  </section>
+
   <p class="sub" id="sample-note" style="border-left:3px solid var(--bad);padding-left:8px">Sample data for demonstration only. The collection and violation figures are made up and do not describe the real barangays.</p>
 
-  <section class="card">
+  <section class="card overview">
     <h2>Compliance by barangay</h2>
     <div class="scroll"><table>
       <thead><tr><th>Barangay</th><th>Puroks</th><th>Total kg</th><th>Diversion</th><th class="barcell"></th><th>Violations</th><th>Status</th></tr></thead>
@@ -67,7 +95,7 @@
     </table></div>
   </section>
 
-  <section class="card">
+  <section class="card overview">
     <h2>Compliance by purok</h2>
     <div class="grid" style="margin-bottom:10px">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
@@ -86,7 +114,7 @@
     <p id="wx-note" class="sub"></p>
   </section>
 
-  <section class="card" id="forms-collection">
+  <section class="card entry" id="forms-collection">
     <h2>Add a collection</h2>
     <div class="grid">
       <div><label for="c-date">Date</label><input id="c-date" type="date"></div>
@@ -101,7 +129,7 @@
     <div class="msg" id="c-msg"></div>
   </section>
 
-  <section class="card" id="forms-violation">
+  <section class="card entry" id="forms-violation">
     <h2>Log a segregation violation</h2>
     <div class="grid">
       <div><label for="v-date">Date</label><input id="v-date" type="date"></div>
@@ -246,7 +274,7 @@ function drawSummary() {
     `<tr><td>${esc(r.barangay)}</td><td>${esc(r.purok)}</td><td>${esc(r.total_kg)}</td><td>${esc(r.diversion_rate)}%</td>
      <td class="barcell"><div class="bar"><span style="width:${Math.min(r.diversion_rate, 100)}%"></span></div></td>
      <td>${esc(r.violations)}</td>
-     <td class="${r.status === "compliant" ? "compliant" : "needs"}">${esc(r.status)}</td></tr>`).join("")
+     <td><span class="pill ${r.status === "compliant" ? "ok" : "bad"}">${esc(r.status)}</span></td></tr>`).join("")
     : '<tr><td colspan="7">No puroks match.</td></tr>';
 }
 
@@ -270,9 +298,16 @@ async function refresh() {
     `<tr><td>${esc(x.barangay)}</td><td>${esc(x.puroks)}</td><td>${esc(Math.round(x.total * 10) / 10)}</td><td>${esc(x.rate)}%</td>
      <td class="barcell"><div class="bar"><span style="width:${Math.min(x.rate, 100)}%"></span></div></td>
      <td>${esc(x.violations)}</td>
-     <td class="${x.status === "compliant" ? "compliant" : "needs"}">${esc(x.status)}</td></tr>`).join("")
+     <td><span class="pill ${x.status === "compliant" ? "ok" : "bad"}">${esc(x.status)}</span></td></tr>`).join("")
     : '<tr><td colspan="7">No data yet. Add a collection below.</td></tr>';
   drawSummary();
+
+  const kg = summary.reduce((a, r) => a + r.total_kg, 0);
+  const div = summary.reduce((a, r) => a + (r.by_type.biodegradable || 0) + (r.by_type.recyclable || 0), 0);
+  $("k-kg").textContent = Math.round(kg).toLocaleString() + " kg";
+  $("k-rate").textContent = (kg ? Math.round(1000 * div / kg) / 10 : 0) + "%";
+  $("k-needs").textContent = summary.filter((r) => r.status !== "compliant").length + " of " + summary.length;
+  $("k-open").textContent = violations.filter((v) => !v.resolved).length;
 
   $("recent").innerHTML = collectionRows.map((r) =>
     `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.barangay)}<br><small>${esc(r.purok)}</small></td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td>${actionCells("c", r.id)}</tr>`).join("")
@@ -412,22 +447,24 @@ $("rn-save").addEventListener("click", async () => {
 
 const ROLE_LABEL = { officer: "Barangay environment officer", collector: "Garbage collector", enro: "Municipal ENRO" };
 
-$("logout").addEventListener("click", async () => {
-  await fetch("/api/logout", { method: "POST" });
-  window.location = "/login";
-});
+async function loadMyRoute() {
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
+  $("route-day").textContent = "(" + day + ")";
+  const res = await fetch("/api/routes?mine=1");
+  const rows = res.ok ? await res.json() : [];
+  const today = rows.filter((r) => r.day === day);
+  $("route-body").innerHTML = today.length
+    ? today.map((r) => `<p><span class="plate">${esc(r.name)}</span> ${esc(r.barangay)}, ${esc(r.purok)}<br><small>Stops: ${esc(r.stops || "none listed")}</small></p>`).join("")
+    : `<p class="sub">No route assigned to you today.${rows.length ? " Your next ones are on the <a href=\"/routes\">Routes</a> page." : ""}</p>`;
+}
 
 async function init() {
   const res = await fetch("/api/me");
   if (!res.ok) { window.location = "/login"; return; }
   const me = await res.json();
   ME = me;
-  $("who").textContent = me.name + " (" + (ROLE_LABEL[me.role] || me.role) + ")";
-  if (me.role === "officer") { document.body.classList.add("officer"); $("nav-users").style.display = ""; }
-  if (me.role === "enro") {
-    $("forms-collection").style.display = "none";
-    $("forms-violation").style.display = "none";
-  }
+    if (me.role === "officer") { document.body.classList.add("officer"); }
+  if (me.role === "collector") loadMyRoute();
   await loadAreas();
   refresh();
   loadWeather();

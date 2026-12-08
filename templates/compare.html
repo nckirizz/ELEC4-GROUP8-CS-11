@@ -30,10 +30,11 @@
     pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px; overflow-x:auto; font-size:.8rem; margin:0; }
     @media (max-width: 700px) { .pair { grid-template-columns:minmax(0,1fr); } }
   </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{% include "_nav.html" %}
 <main>
-  <div class="top"><a href="/">Dashboard</a><a href="/architecture">Architecture</a><a href="/login">Log in</a></div>
   <h1>AI slop vs. engineered</h1>
   <p class="sub">The same system, first as one short AI prompt accepted without review, then as the version our group
     built, reviewed and tested. The unreviewed version lives in the <code>ai-slop/</code> folder of the repository
