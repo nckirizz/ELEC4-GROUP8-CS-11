@@ -40,6 +40,34 @@
   <p class="sub">Every collection record goes through the same five stages, whether it comes from a CSV file or the form.</p>
 
   <section class="card">
+    <h2>Pipeline diagram</h2>
+    <pre class="mermaid" id="diagram">
+flowchart LR
+  SRC([CSV upload or seed file]) --> A[1 Acquire]
+  A --> V[2 Validate]
+  V -->|valid| C[3 Clean]
+  V -->|rejected| R[(pipeline_rejects)]
+  C --> S[4 Store]
+  S --> DB[(SQLite)]
+  S --> P[5 Process]
+  P --> API[/api/summary and /api/reports/]
+  API --> UI[Dashboard and monthly report]
+  P -.->|every stage logs in and out counts| L[(pipeline_runs)]
+    </pre>
+    <p class="hint" id="diagram-fallback" hidden>The diagram could not load (the Mermaid script failed to load). The five stages below show the same order.</p>
+  </section>
+
+  <section class="card">
+    <h2>Last run, stage by stage</h2>
+    <p class="hint" id="last-run-meta">Loading...</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Stage</th><th>Status</th><th>Records in</th><th>Records out</th><th>Rejected</th><th>Time</th></tr></thead>
+      <tbody id="last-run"><tr><td colspan="6">Loading...</td></tr></tbody>
+    </table></div>
+    <p class="hint">Run it from a terminal too: <code>python -m pipeline.run data/raw/collections_sample.csv waste.db</code></p>
+  </section>
+
+  <section class="card">
     <h2>The five stages</h2>
     <div class="flow">
       <div class="stage"><b>1. Acquire</b><span>Reads the CSV. Checks the header columns, file size and row limit (2,000 rows).</span></div>
@@ -50,7 +78,7 @@
       <div class="arrow">&rarr;</div>
       <div class="stage"><b>4. Store</b><span>Saves new records to SQLite. Records already stored are skipped.</span></div>
       <div class="arrow">&rarr;</div>
-      <div class="stage"><b>5. Process</b><span>Computes each barangay's diversion rate and compliance status.</span></div>
+      <div class="stage"><b>5. Process</b><span>Computes each purok's diversion rate and compliance status, then rolls them up per barangay.</span></div>
     </div>
     <p class="hint">Rejected rows are never lost silently: each one is logged with its row number and reason.</p>
   </section>
@@ -61,7 +89,7 @@
       <input type="file" id="file" accept=".csv">
       <button class="primary" id="run">Run pipeline</button>
     </div>
-    <p class="hint">Columns: <code>date, barangay, waste_type, weight_kg, collector</code>.
+    <p class="hint">Columns: <code>date, barangay, purok, waste_type, weight_kg, collector</code>.
       Try the <a href="/static/sample_upload.csv" download>sample file</a>, which contains some deliberate mistakes.</p>
     <div class="msg" id="result"></div>
   </section>
@@ -98,6 +126,15 @@ function rejectsTable(rows) {
 async function loadRuns() {
   const runs = await getJSON("/api/pipeline/runs");
   if (!runs) return;
+  if (runs.length) {
+    const last = runs[0];
+    $("last-run-meta").textContent = "Source: " + (last.source || "-") + " at " + last.started_at + " (UTC)";
+    $("last-run").innerHTML = last.stages.map((s) =>
+      `<tr><td>${esc(s.stage)}</td><td class="${s.status === "failed" ? "failed" : "ok"}">${esc(s.status)}</td><td>${s.records_in}</td><td>${s.records_out}</td><td>${s.rejected}</td><td>${Math.round(s.seconds * 1000)} ms</td></tr>`).join("");
+  } else {
+    $("last-run-meta").textContent = "No runs yet. Upload a CSV below.";
+    $("last-run").innerHTML = '<tr><td colspan="6">No runs yet.</td></tr>';
+  }
   if (!runs.length) { $("runs").innerHTML = '<tr><td colspan="6">No runs yet.</td></tr>'; return; }
   $("runs").innerHTML = runs.map((run, i) => {
     const failed = run.stages.some((s) => s.status === "failed");
@@ -141,6 +178,16 @@ $("run").addEventListener("click", async () => {
   if (me.role === "enro") $("upload-card").style.display = "none";
   loadRuns();
 })();
+</script>
+<script src="/static/vendor/mermaid.min.js"></script>
+<script>
+if (window.mermaid) {
+  mermaid.initialize({ startOnLoad: true, theme: "base",
+    themeVariables: { primaryColor: "#dcf5e4", primaryBorderColor: "#16994a", lineColor: "#16994a", fontFamily: "Segoe UI, system-ui, sans-serif" } });
+} else {
+  document.getElementById("diagram").style.display = "none";
+  document.getElementById("diagram-fallback").hidden = false;
+}
 </script>
 </body>
 </html>

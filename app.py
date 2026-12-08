@@ -5,6 +5,12 @@ from pathlib import Path
 
 from flask import Flask, jsonify, redirect, render_template, session
 
+try:                                  # read settings from a local .env file when python-dotenv is installed
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:                   # on Render the settings come from real environment variables
+    pass
+
 from api import api
 from database import init_db
 from seed import seed_if_empty

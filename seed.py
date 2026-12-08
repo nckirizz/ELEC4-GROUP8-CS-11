@@ -17,6 +17,7 @@ DEMO_PASSWORD = "waste2026"
 USERS_PER_ROLE = 20
 VIOLATION_COUNT = 60
 ROUTE_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+ROUTE_TIMES = ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]
 WEEKDAY = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
 
 FIRST = ["Mark", "Angelica", "Jose", "Maria", "Ramon", "Lorna", "Carlo", "Grace",
@@ -31,9 +32,22 @@ WEIGHT_RANGE = {"biodegradable": (90, 160), "recyclable": (25, 70),
                 "residual": (60, 130), "special": (2, 15)}
 VIOLATIONS = ["Mixed waste", "Unsegregated biodegradable", "Residual in recyclable bin",
               "Improper container", "Burning of waste", "Illegal dumping"]
-STREETS = ["Rizal Street", "Mabini Street", "Bonifacio Street", "Mayor Street", "Quezon Avenue",
-           "Burgos Street", "Luna Street", "Del Pilar Street", "Aguinaldo Street", "Roxas Street",
-           "Magsaysay Street", "Osmena Street", "Laurel Street", "Recto Street"]   # sample names
+# Street names per sample barangay, as listed by a Lingayen resident from Google Maps (checked
+# against the BIR zonal-value listing). Which purok a street falls in is NOT known, so every route
+# lists streets of its barangay (a long street can cross a barangay boundary).
+STREETS = {
+    "Maniboc": ["Maniboc Street", "Salvacion Street", "Don Roman Street", "Vila Street", "Mayor Street",
+                "Senior San Roque Street", "Camanggaan Street", "Dike Road", "Castillo Street"],
+    "Pangapisan North": ["Pangapisan North Street", "Congressman Street", "Don Claudio Street",
+                         "Sitio Aplaya"],
+    "Libsong East": ["Sagrado Street", "Maramba Boulevard", "Sta. Rosa Street", "Libsong Road",
+                     "Casaclang Street", "Leytc Road", "Sacred Heart"],
+    "Poblacion": ["Avenida Rizal West", "Avenida Rizal East", "Alvear II", "Bengson Street",
+                  "Guilig Street", "Soriano Street", "Padilla Street", "Ramos Street",
+                  "Torres-Bugallon Street", "Panfilo Lopez Street", "P. Moran Street",
+                  "Sto. Nino Street", "Solis Street", "Jimenez Street", "Primicias Street",
+                  "New Street", "Jacoba Street"],
+}
 NOTES = ["Reminded household", "First warning", "Repeat violation", "Reported by collector", ""]
 
 
@@ -74,18 +88,21 @@ def _seed_all(conn):
     # Puroks come from database.init_db (Purok 1 to 8 in each of the four sample barangays).
     purok_ids = [r["id"] for r in conn.execute(
         "SELECT p.id FROM puroks p JOIN barangays b ON b.id = p.barangay_id ORDER BY b.name, p.id")]
+    barangay_of = {r["id"]: r["name"] for r in conn.execute(
+        "SELECT p.id, b.name FROM puroks p JOIN barangays b ON b.id = p.barangay_id")}
 
     # One collection route per purok. Days rotate Mon to Sat; each of the 20 collectors covers
-    # one or two routes. A route lists the streets the collector passes (sample street names).
+    # one or two routes. A route lists the streets the collector passes (real street names of that barangay).
     routes = []
     for i, purok_id in enumerate(purok_ids):
         day = ROUTE_DAYS[i % len(ROUTE_DAYS)]
         collector_id = ids["collector"][i % USERS_PER_ROLE]
-        stops = "; ".join(STREETS[(i * 3 + k) % len(STREETS)] for k in range(3))
+        streets = STREETS[barangay_of[purok_id]]
+        stops = "; ".join(streets[(i + k) % len(streets)] for k in range(min(3, len(streets))))
         cur = conn.execute(
-            "INSERT INTO routes (name, purok_id, stops, collection_day, collector_id) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (f"Route {i + 1}", purok_id, stops, day, collector_id))
+            "INSERT INTO routes (name, purok_id, stops, collection_day, collector_id, collection_time) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (f"Route {i + 1}", purok_id, stops, day, collector_id, ROUTE_TIMES[i % len(ROUTE_TIMES)]))
         routes.append((cur.lastrowid, purok_id, day, collector_id))
 
     # How well each purok segregates: above 1 means more compostable/recyclable waste.

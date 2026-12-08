@@ -3,7 +3,7 @@ import unittest
 from tests.test_edit_delete import Base
 
 ROUTE = {"name": "Market loop", "barangay": "Maniboc", "purok": "Purok 3", "day": "Tue",
-         "stops": "Rizal Street; Mabini Street"}
+         "stops": "Maniboc Street; Salvacion Street"}
 
 
 class TestPuroks(Base):
@@ -111,3 +111,20 @@ class TestRoutes(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRouteTime(Base):
+    def test_time_defaults_saves_and_updates(self):
+        self.login("officer")
+        res = self.client.post("/api/routes", json=ROUTE)
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.get_json()["time"], "06:00")
+        res = self.client.put("/api/routes/%d" % res.get_json()["id"], json=dict(ROUTE, time="07:30"))
+        self.assertEqual(res.get_json()["time"], "07:30")
+
+    def test_bad_time_is_rejected(self):
+        self.login("officer")
+        for bad in ("7:30", "25:00", "06:60", "noon"):
+            res = self.client.post("/api/routes", json=dict(ROUTE, time=bad))
+            self.assertEqual(res.status_code, 400, bad)
+            self.assertIn("time", res.get_json()["error"])

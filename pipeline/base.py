@@ -30,13 +30,15 @@ class PipelineStage:
     def run(self, records):
         start = time.perf_counter()
         records_in = len(records)
+        result = None
         try:
             kept, rejected = self.process(records)
         except WasteLogError as exc:
-            result = StageResult(self.name, "failed", records_in, 0,
-                                 seconds=time.perf_counter() - start,
-                                 error=str(exc))
-            return [], result
-        result = StageResult(self.name, "done", records_in, len(kept),
-                             rejected, time.perf_counter() - start)
+            kept = []
+            result = StageResult(self.name, "failed", records_in, 0, error=str(exc))
+        else:                                   # only when process() raised nothing
+            result = StageResult(self.name, "done", records_in, len(kept), rejected)
+        finally:                                # always: measure the time, pass or fail
+            if result is not None:              # (an unexpected error skips this and is not hidden)
+                result.seconds = time.perf_counter() - start
         return kept, result

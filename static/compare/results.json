@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-08",
+  "generated": "2026-12-09",
   "prompt": "Make a dashboard for a barangay solid waste collection log with a form to add collections.",
   "contract": [
     {
@@ -101,9 +101,9 @@
       "tests": 0
     },
     "engineered": {
-      "files": 14,
-      "lines": 1256,
-      "tests": 127
+      "files": 17,
+      "lines": 1459,
+      "tests": 137
     }
   },
   "ui": {
@@ -124,14 +124,14 @@
     "engineered": {
       "desktop": {
         "overflow_px": 0,
-        "inputs": 14,
-        "labelled": 14,
+        "inputs": 17,
+        "labelled": 17,
         "viewport_meta": true
       },
       "phone": {
         "overflow_px": 0,
-        "inputs": 14,
-        "labelled": 14,
+        "inputs": 17,
+        "labelled": 17,
         "viewport_meta": true
       }
     }
@@ -140,7 +140,7 @@
     {
       "area": "Code structure",
       "slop": "1 file, 48 lines. Page markup, SQL and request handling are mixed in two functions.",
-      "engineered": "14 Python files, 1256 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
+      "engineered": "17 Python files, 1459 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
     },
     {
       "area": "Readability",
@@ -165,7 +165,7 @@
     {
       "area": "Accessibility",
       "slop": "0 of 4 form fields have a label (placeholders only). Text is light grey on white.",
-      "engineered": "14 of 14 form fields have a label. Text colors follow the light or dark setting."
+      "engineered": "17 of 17 form fields have a label. Text colors follow the light or dark setting."
     },
     {
       "area": "Responsiveness",
@@ -180,7 +180,7 @@
     {
       "area": "Tests",
       "slop": "0 tests. Passes 1 of 13 shared checks.",
-      "engineered": "127 unit tests in the project. Passes 13 of 13 shared checks."
+      "engineered": "137 unit tests in the project. Passes 13 of 13 shared checks."
     },
     {
       "area": "Documentation",

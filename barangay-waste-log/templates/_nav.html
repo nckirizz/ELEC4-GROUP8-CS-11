@@ -1,0 +1,47 @@
+{# Shared top bar. The menu depends on the logged-in role, so each role only sees what it can use. #}
+{% set role = session.get("role") %}
+{% if role == "officer" %}
+  {% set links = [("/", "Dashboard"), ("/routes", "Routes"), ("/report", "Report"), ("/pipeline", "Pipeline"), ("/users", "Accounts")] %}
+  {% set role_label = "Officer" %}
+{% elif role == "collector" %}
+  {% set links = [("/", "Collect"), ("/routes", "My routes")] %}
+  {% set role_label = "Collector" %}
+{% elif role == "enro" %}
+  {% set links = [("/", "Dashboard"), ("/report", "Report")] %}
+  {% set role_label = "ENRO" %}
+{% else %}
+  {% set links = [] %}
+  {% set role_label = "" %}
+{% endif %}
+<header class="site-nav">
+  <div class="nav-in">
+    <a class="brand" href="/"><span class="plate">CS-11</span> Barangay Waste Log</a>
+    <nav class="nav-links" aria-label="Main">
+      {% for href, label in links %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+      <details>
+        <summary>About</summary>
+        <div class="menu">
+          <a href="/architecture"{% if request.path == "/architecture" %} aria-current="page"{% endif %}>How it works (architecture)</a>
+          <a href="/compare"{% if request.path == "/compare" %} aria-current="page"{% endif %}>UI before and after</a>
+        </div>
+      </details>
+    </nav>
+    <div class="nav-right">
+      {% if role %}
+        <span class="who-text"><b id="who">{{ session.get("name") }}</b> &middot; {{ role_label }}</span>
+        <button id="logout" type="button">Log out</button>
+      {% else %}
+        <a class="btn" href="/login">Log in</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<script>
+(function () {
+  var b = document.getElementById("logout");
+  if (b) b.addEventListener("click", async function () {
+    await fetch("/api/logout", { method: "POST" });
+    window.location = "/login";
+  });
+})();
+</script>
