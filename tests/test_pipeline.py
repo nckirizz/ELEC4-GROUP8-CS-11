@@ -12,7 +12,7 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(results[0].records_out, 10)
         self.assertEqual(len(results[1].rejected), 5)
         self.assertEqual(len(results[2].rejected), 1)   # the duplicate row
-        self.assertEqual(len(records), 3)   # 3 purok summaries
+        self.assertEqual(len(records), 3)   # 3 barangay summaries
 
     def test_missing_file_raises(self):
         with self.assertRaises(DataSourceError):

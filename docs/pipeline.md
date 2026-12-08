@@ -6,7 +6,7 @@ flowchart LR
   B -->|valid| C[Clean]
   B -->|invalid| X[Error log]
   C --> S[(Store: SQLite)]
-  S --> D[Process: diversion rate per purok]
+  S --> D[Process: diversion rate per barangay]
   D --> F[REST API /api/...]
   F --> G[Dashboard charts]
 ```

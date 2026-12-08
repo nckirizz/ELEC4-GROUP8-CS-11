@@ -2,9 +2,9 @@
 
 
 class CollectionRecord:
-    def __init__(self, date, purok, waste_type, weight_kg, collector=""):
+    def __init__(self, date, barangay, waste_type, weight_kg, collector=""):
         self.date = date
-        self.purok = purok
+        self.barangay = barangay
         self.waste_type = waste_type
         self.weight_kg = weight_kg
         self.collector = collector
@@ -12,7 +12,7 @@ class CollectionRecord:
         self.__checksum = self.__make_checksum()   # private (name-mangled)
 
     def __make_checksum(self):
-        return hash((self.date, self.purok, self.waste_type, self.weight_kg))
+        return hash((self.date, self.barangay, self.waste_type, self.weight_kg))
 
     def add_note(self, text):
         self._notes.append(text)

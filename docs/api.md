@@ -5,14 +5,14 @@ All responses are JSON. Errors look like `{"error": "reason"}`.
 | Method | Path | What it does | Success | Errors |
 |---|---|---|---|---|
 | GET | /api/health | Is the server up | 200 | |
-| GET | /api/puroks | List puroks | 200 | |
-| GET | /api/collections | List collections. Optional `purok`, `waste_type`, `limit` (1 to 500) | 200 | 400 bad limit or waste_type |
-| POST | /api/collections | Add a collection (`date`, `purok`, `waste_type`, `weight_kg`) | 201 | 400 invalid, 409 already stored |
+| GET | /api/barangays | List barangays | 200 | |
+| GET | /api/collections | List collections. Optional `barangay`, `waste_type`, `limit` (1 to 500) | 200 | 400 bad limit or waste_type |
+| POST | /api/collections | Add a collection (`date`, `barangay`, `waste_type`, `weight_kg`) | 201 | 400 invalid, 409 already stored |
 | GET | /api/violations | List violations | 200 | |
-| POST | /api/violations | Add a violation (`recorded_on`, `purok`, `violation_type`, optional `description`) | 201 | 400 invalid or unknown purok |
-| GET | /api/summary | Diversion rate, status and violation count per purok | 200 | |
+| POST | /api/violations | Add a violation (`recorded_on`, `barangay`, `violation_type`, optional `description`) | 201 | 400 invalid or unknown barangay |
+| GET | /api/summary | Diversion rate, status and violation count per barangay | 200 | |
 | GET | /api/reports/months | Months that have collections, newest first | 200 | 401 |
-| GET | /api/reports/monthly | Monthly compliance report: `month=2026-11`. Totals, per-purok diversion, violations | 200 | 400 bad month |
+| GET | /api/reports/monthly | Monthly compliance report: `month=2026-11`. Totals, per-barangay diversion, violations | 200 | 400 bad month |
 | GET | /api/pipeline/runs | The 20 latest pipeline runs, each with its five stages | 200 | 401 |
 | GET | /api/pipeline/runs/<run_id>/rejects | Rejected rows of one run, with stage and reason | 200 | 400 bad run id |
 | POST | /api/pipeline/upload | Upload a CSV (multipart field `file`, .csv, UTF-8, at most 1 MB and 2,000 rows) and run the pipeline | 200 | 400 bad file or columns, 403 ENRO, 413 too large |
@@ -39,9 +39,9 @@ Note on HTTP 429: Open-Meteo's free plan limits requests per address, and Render
 
 | Method | Path | Role | Body | Success | Errors |
 |---|---|---|---|---|---|
-| PUT | /api/collections/<id> | officer | date, purok, waste_type, weight_kg | 200 updated record | 400 invalid, 404 not found, 409 duplicate |
+| PUT | /api/collections/<id> | officer | date, barangay, waste_type, weight_kg | 200 updated record | 400 invalid, 404 not found, 409 duplicate |
 | DELETE | /api/collections/<id> | officer | none | 200 `{"deleted": id}` | 404 |
-| PUT | /api/violations/<id> | officer | recorded_on, purok, violation_type, description, resolved | 200 updated record | 400, 404 |
+| PUT | /api/violations/<id> | officer | recorded_on, barangay, violation_type, description, resolved | 200 updated record | 400, 404 |
 | DELETE | /api/violations/<id> | officer | none | 200 `{"deleted": id}` | 404 |
 | GET | /api/users | officer | none | 200 list (no password data) | 401, 403 |
 | POST | /api/users | officer | username, full_name, role, password | 201 new user | 400 invalid, 409 username taken |

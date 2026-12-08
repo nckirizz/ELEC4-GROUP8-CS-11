@@ -13,7 +13,7 @@ DB = os.environ.get("SLOP_DB", "slop.db")
 
 def init_db():
     db = sqlite3.connect(DB)
-    db.execute("CREATE TABLE IF NOT EXISTS collections (id INTEGER PRIMARY KEY, date TEXT, purok TEXT, waste_type TEXT, weight_kg REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS collections (id INTEGER PRIMARY KEY, date TEXT, barangay TEXT, waste_type TEXT, weight_kg REAL)")
     db.commit()
 
 
@@ -40,7 +40,7 @@ table{{width:1100px}} input{{padding:10px;margin:5px}} button{{background:#764ba
 <div class="cards"><div class="card"><h2>12,450 kg</h2><p>Total waste collected</p></div>
 <div class="card"><h2>98%</h2><p>Compliance rate</p></div><div class="card"><h2>24</h2><p>Barangays served</p></div></div>
 <div class="box"><h2>Add collection</h2><form action="/add" method="post">
-<input name="date" placeholder="Date"><input name="purok" placeholder="Purok"><input name="waste_type" placeholder="Type">
+<input name="date" placeholder="Date"><input name="barangay" placeholder="Barangay"><input name="waste_type" placeholder="Type">
 <input name="weight_kg" placeholder="Weight"><button>Submit</button></form>
 <h2>Collections</h2><table>{table}</table></div></body></html>"""
 
@@ -49,10 +49,10 @@ table{{width:1100px}} input{{padding:10px;margin:5px}} button{{background:#764ba
 def add():
     data = request.form if request.form else request.get_json(force=True)
     date = data["date"]
-    purok = data["purok"]
+    barangay = data["barangay"]
     waste_type = data["waste_type"]
     weight = data["weight_kg"]
     db = sqlite3.connect(DB)
-    db.execute(f"INSERT INTO collections (date, purok, waste_type, weight_kg) VALUES ('{date}', '{purok}', '{waste_type}', {weight})")
+    db.execute(f"INSERT INTO collections (date, barangay, waste_type, weight_kg) VALUES ('{date}', '{barangay}', '{waste_type}', {weight})")
     db.commit()
     return redirect("/")

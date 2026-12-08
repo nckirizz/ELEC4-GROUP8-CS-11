@@ -8,8 +8,8 @@ from auth import add_user
 from pipeline.acquire import AcquireStage, MAX_ROWS
 from pipeline.exceptions import DataSourceError
 
-HEADER = "date,purok,waste_type,weight_kg,collector\n"
-GOOD_ROW = "2026-11-02,Purok 1,recyclable,45,A\n"
+HEADER = "date,barangay,waste_type,weight_kg,collector\n"
+GOOD_ROW = "2026-11-02,Poblacion,recyclable,45,A\n"
 
 
 def upload(client, text, name="notebook.csv"):
@@ -40,7 +40,7 @@ class TestUpload(unittest.TestCase):
         self.assertEqual(len(rows), 1)
 
     def test_bad_rows_are_rejected_with_reasons_and_row_numbers(self):
-        text = HEADER + GOOD_ROW + "2026-11-03,Purok 1,glass,5,A\n2026-11-03,Purok 2,recyclable,-1,A\n"
+        text = HEADER + GOOD_ROW + "2026-11-03,Poblacion,glass,5,A\n2026-11-03,Pangapisan North,recyclable,-1,A\n"
         body = upload(self.client, text).get_json()
         self.assertEqual(body["saved"], 1)
         self.assertEqual(body["rejected_total"], 2)
@@ -55,7 +55,7 @@ class TestUpload(unittest.TestCase):
         self.assertEqual(len(self.client.get("/api/collections").get_json()), 1)
 
     def test_missing_column_is_400_and_logged_as_failed(self):
-        res = upload(self.client, "date,purok,weight_kg\n2026-11-02,Purok 1,5\n")
+        res = upload(self.client, "date,barangay,weight_kg\n2026-11-02,Poblacion,5\n")
         self.assertEqual(res.status_code, 400)
         self.assertIn("waste_type", res.get_json()["error"])
         runs = self.client.get("/api/pipeline/runs").get_json()
@@ -83,7 +83,7 @@ class TestUpload(unittest.TestCase):
         self.assertIn("too large", res.get_json()["error"])
 
     def test_header_case_bom_and_extra_columns_are_tolerated(self):
-        text = "\ufeffDate, Purok ,WASTE_TYPE,weight_kg,notes\n2026-11-02,Purok 1,recyclable,45,hello\n"
+        text = "\ufeffDate, Barangay ,WASTE_TYPE,weight_kg,notes\n2026-11-02,Poblacion,recyclable,45,hello\n"
         body = upload(self.client, text).get_json()
         self.assertEqual(body["saved"], 1)
 
@@ -95,7 +95,7 @@ class TestUpload(unittest.TestCase):
         self.assertEqual(len(runs[0]["stages"]), 5)
         rejects = self.client.get(f"/api/pipeline/runs/{body['run_id']}/rejects").get_json()
         self.assertEqual(len(rejects), 1)
-        self.assertIn("purok", rejects[0]["reason"])
+        self.assertIn("barangay", rejects[0]["reason"])
         self.assertEqual(self.client.get("/api/pipeline/runs/not-an-id/rejects").status_code, 400)
 
     def test_permissions(self):
@@ -120,7 +120,7 @@ class TestAcquireStream(unittest.TestCase):
         self.assertEqual([r["_row"] for r in rows], [2, 3])
 
     def test_short_rows_become_empty_strings(self):
-        rows, _ = AcquireStage(stream=io.StringIO(HEADER + "2026-11-02,Purok 1\n")).process([])
+        rows, _ = AcquireStage(stream=io.StringIO(HEADER + "2026-11-02,Poblacion\n")).process([])
         self.assertEqual(rows[0]["weight_kg"], "")
 
     def test_missing_file_still_raises(self):

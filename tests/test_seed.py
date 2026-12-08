@@ -23,7 +23,7 @@ class TestSeed(unittest.TestCase):
                 self.count(f"SELECT COUNT(*) FROM users WHERE role = '{role}'"), 20)
         self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM collections"), 20)
         self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM violations"), 20)
-        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM puroks"), 5)
+        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM barangays"), 5)
         self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM routes"), 5)
 
     def test_second_seed_does_nothing(self):

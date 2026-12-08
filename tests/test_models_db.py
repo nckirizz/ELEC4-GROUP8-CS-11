@@ -9,7 +9,7 @@ from models.collection import CollectionRecord
 
 class TestCollectionRecord(unittest.TestCase):
     def test_tons_and_unchanged(self):
-        rec = CollectionRecord("2026-11-02", "Purok 1", "recyclable", 500)
+        rec = CollectionRecord("2026-11-02", "Poblacion", "recyclable", 500)
         self.assertEqual(rec.weight_tons(), 0.5)
         self.assertTrue(rec.is_unchanged())
         rec.weight_kg = 1
@@ -24,12 +24,28 @@ class TestSchema(unittest.TestCase):
         with closing(get_connection(path)) as conn:
             tables = {r[0] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'")}
-            self.assertTrue({"users", "puroks", "routes", "collections",
+            self.assertTrue({"users", "barangays", "routes", "collections",
                              "violations", "pipeline_runs"} <= tables)
-            conn.execute("INSERT INTO puroks (name, barangay) VALUES (?, ?)", ("Purok 1", "B"))
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM barangays").fetchone()[0], 32)
             with self.assertRaises(sqlite3.IntegrityError):
-                conn.execute("INSERT INTO collections (collected_on, purok_id, waste_type, weight_kg)"
+                conn.execute("INSERT INTO collections (collected_on, barangay_id, waste_type, weight_kg)"
                              " VALUES (?, ?, ?, ?)", ("2026-11-02", 1, "residual", -1))
+
+    def test_database_from_the_purok_version_is_rebuilt(self):
+        """Older demo databases had a puroks table. They are reset to the new layout."""
+        import sqlite3
+        path = os.path.join(tempfile.mkdtemp(), "legacy.db")
+        with closing(sqlite3.connect(path)) as conn:
+            conn.executescript("CREATE TABLE puroks (id INTEGER PRIMARY KEY, name TEXT, barangay TEXT);"
+                               "CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT);"
+                               "INSERT INTO users (username) VALUES ('old');")
+        init_db(path)
+        with closing(get_connection(path)) as conn:
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertIn("barangays", tables)
+            self.assertNotIn("puroks", tables)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM barangays").fetchone()[0], 32)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0], 0)
 
     def test_old_pipeline_runs_table_gets_new_columns(self):
         import sqlite3

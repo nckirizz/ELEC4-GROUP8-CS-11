@@ -5,7 +5,7 @@ import unittest
 from app import create_app
 from auth import add_user
 
-GOOD = {"date": "2026-11-02", "purok": "Purok 1", "waste_type": "recyclable", "weight_kg": 45}
+GOOD = {"date": "2026-11-02", "barangay": "Poblacion", "waste_type": "recyclable", "weight_kg": 45}
 
 
 class TestApi(unittest.TestCase):
@@ -25,10 +25,10 @@ class TestApi(unittest.TestCase):
         return self.client.post(url, json=GOOD if payload is None else payload)
 
     def test_add_collection_returns_201_and_cleaned_record(self):
-        res = self.post({**GOOD, "purok": " purok 1 ", "date": "11/02/2026"})
+        res = self.post({**GOOD, "barangay": " poblacion ", "date": "11/02/2026"})
         self.assertEqual(res.status_code, 201)
         body = res.get_json()
-        self.assertEqual((body["purok"], body["date"]), ("Purok 1", "2026-11-02"))
+        self.assertEqual((body["barangay"], body["date"]), ("Poblacion", "2026-11-02"))
 
     def test_negative_weight_is_400(self):
         res = self.post({**GOOD, "weight_kg": -5})
@@ -64,18 +64,25 @@ class TestApi(unittest.TestCase):
         self.assertEqual(self.client.get("/api/collections?limit=0").status_code, 400)
         self.assertEqual(self.client.get("/api/collections?waste_type=plastic").status_code, 400)
 
-    def test_puroks_created_by_collections(self):
-        self.post()
-        self.assertEqual([p["name"] for p in self.client.get("/api/puroks").get_json()],
-                         ["Purok 1"])
+    def test_barangay_list_is_the_32_real_ones(self):
+        names = [b["name"] for b in self.client.get("/api/barangays").get_json()]
+        self.assertEqual(len(names), 32)
+        self.assertIn("Poblacion", names)
+        self.assertEqual(names, sorted(names))
 
-    def test_violation_needs_known_purok(self):
-        bad = {"recorded_on": "2026-11-03", "purok": "Purok 9", "violation_type": "Mixed waste"}
+    def test_collection_for_an_unknown_barangay_is_400(self):
+        res = self.post({**GOOD, "barangay": "Atlantis"})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.get_json()["error"], "unknown barangay")
+        self.assertEqual(len(self.client.get("/api/barangays").get_json()), 32)
+
+    def test_violation_needs_known_barangay(self):
+        bad = {"recorded_on": "2026-11-03", "barangay": "Atlantis", "violation_type": "Mixed waste"}
         self.assertEqual(self.post(bad, "/api/violations").status_code, 400)
 
     def test_violation_saved_and_counted_in_summary(self):
         self.post()
-        good = {"recorded_on": "2026-11-03", "purok": "purok 1", "violation_type": "Mixed waste"}
+        good = {"recorded_on": "2026-11-03", "barangay": "poblacion", "violation_type": "Mixed waste"}
         self.assertEqual(self.post(good, "/api/violations").status_code, 201)
         self.assertEqual(len(self.client.get("/api/violations").get_json()), 1)
         summary = self.client.get("/api/summary").get_json()
@@ -84,7 +91,7 @@ class TestApi(unittest.TestCase):
 
     def test_violation_rejects_bad_date_and_long_text(self):
         self.post()
-        base = {"recorded_on": "2026-11-03", "purok": "Purok 1", "violation_type": "x"}
+        base = {"recorded_on": "2026-11-03", "barangay": "Poblacion", "violation_type": "x"}
         self.assertEqual(self.post({**base, "recorded_on": "nope"}, "/api/violations").status_code, 400)
         self.assertEqual(self.post({**base, "violation_type": "x" * 61}, "/api/violations").status_code, 400)
 

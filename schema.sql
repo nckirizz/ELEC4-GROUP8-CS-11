@@ -9,16 +9,16 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS puroks (
+CREATE TABLE IF NOT EXISTS barangays (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
-    barangay TEXT NOT NULL
+    municipality TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS routes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    purok_id INTEGER NOT NULL REFERENCES puroks(id),
+    barangay_id INTEGER NOT NULL REFERENCES barangays(id),
     collection_day TEXT NOT NULL CHECK (collection_day IN
         ('Mon','Tue','Wed','Thu','Fri','Sat','Sun')),
     collector_id INTEGER REFERENCES users(id)
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS routes (
 CREATE TABLE IF NOT EXISTS collections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     collected_on TEXT NOT NULL,
-    purok_id INTEGER NOT NULL REFERENCES puroks(id),
+    barangay_id INTEGER NOT NULL REFERENCES barangays(id),
     waste_type TEXT NOT NULL CHECK (waste_type IN
         ('biodegradable','recyclable','residual','special')),
     weight_kg REAL NOT NULL CHECK (weight_kg > 0),
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS collections (
 CREATE TABLE IF NOT EXISTS violations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     recorded_on TEXT NOT NULL,
-    purok_id INTEGER NOT NULL REFERENCES puroks(id),
+    barangay_id INTEGER NOT NULL REFERENCES barangays(id),
     violation_type TEXT NOT NULL,
     description TEXT,
     recorded_by INTEGER REFERENCES users(id),

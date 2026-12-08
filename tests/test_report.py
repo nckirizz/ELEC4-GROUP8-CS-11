@@ -6,8 +6,8 @@ from app import create_app
 from auth import add_user
 
 
-def collection(date, purok, kind, kg):
-    return {"date": date, "purok": purok, "waste_type": kind, "weight_kg": kg}
+def collection(date, barangay, kind, kg):
+    return {"date": date, "barangay": barangay, "waste_type": kind, "weight_kg": kg}
 
 
 class TestMonthlyReport(unittest.TestCase):
@@ -18,18 +18,18 @@ class TestMonthlyReport(unittest.TestCase):
         self.client = self.app.test_client()
         self.client.post("/api/login", json={"username": "officer", "password": "pw-officer"})
         rows = [
-            collection("2026-11-02", "Purok 1", "biodegradable", 60),
-            collection("2026-11-02", "Purok 1", "residual", 40),
-            collection("2026-11-09", "Purok 2", "recyclable", 10),
-            collection("2026-11-09", "Purok 2", "residual", 90),
-            collection("2026-10-15", "Purok 1", "residual", 5),
+            collection("2026-11-02", "Poblacion", "biodegradable", 60),
+            collection("2026-11-02", "Poblacion", "residual", 40),
+            collection("2026-11-09", "Pangapisan North", "recyclable", 10),
+            collection("2026-11-09", "Pangapisan North", "residual", 90),
+            collection("2026-10-15", "Poblacion", "residual", 5),
         ]
         for row in rows:
             self.assertEqual(self.client.post("/api/collections", json=row).status_code, 201)
         self.client.post("/api/violations", json={
-            "recorded_on": "2026-11-03", "purok": "Purok 1", "violation_type": "Mixed waste"})
+            "recorded_on": "2026-11-03", "barangay": "Poblacion", "violation_type": "Mixed waste"})
         self.client.post("/api/violations", json={
-            "recorded_on": "2026-10-20", "purok": "Purok 1", "violation_type": "Burning"})
+            "recorded_on": "2026-10-20", "barangay": "Poblacion", "violation_type": "Burning"})
 
     def report(self, month="2026-11"):
         return self.client.get(f"/api/reports/monthly?month={month}")
@@ -38,11 +38,11 @@ class TestMonthlyReport(unittest.TestCase):
         data = self.report().get_json()
         self.assertEqual(data["totals"]["total_kg"], 200.0)
         self.assertEqual(data["totals"]["diversion_rate"], 35.0)      # (60 + 10) / 200
-        self.assertEqual(data["totals"]["compliant_puroks"], 1)
+        self.assertEqual(data["totals"]["compliant_barangays"], 1)
         self.assertEqual(data["totals"]["violations"], 1)             # October one excluded
-        by_name = {p["purok"]: p for p in data["puroks"]}
-        self.assertEqual(by_name["Purok 1"]["status"], "compliant")
-        self.assertEqual(by_name["Purok 2"]["status"], "needs improvement")
+        by_name = {p["barangay"]: p for p in data["barangays"]}
+        self.assertEqual(by_name["Poblacion"]["status"], "compliant")
+        self.assertEqual(by_name["Pangapisan North"]["status"], "needs improvement")
         self.assertEqual(data["violation_types"], [{"type": "Mixed waste", "count": 1}])
 
     def test_other_month_is_separate(self):
@@ -53,7 +53,7 @@ class TestMonthlyReport(unittest.TestCase):
     def test_month_with_no_data_is_empty_not_error(self):
         res = self.report("2026-01")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.get_json()["puroks"], [])
+        self.assertEqual(res.get_json()["barangays"], [])
         self.assertEqual(res.get_json()["totals"]["diversion_rate"], 0.0)
 
     def test_bad_month_is_400(self):
@@ -61,7 +61,7 @@ class TestMonthlyReport(unittest.TestCase):
             self.assertEqual(self.report(bad).status_code, 400, bad)
 
     def test_december_rolls_into_next_year_correctly(self):
-        self.client.post("/api/collections", json=collection("2026-12-01", "Purok 1", "recyclable", 7))
+        self.client.post("/api/collections", json=collection("2026-12-01", "Poblacion", "recyclable", 7))
         self.assertEqual(self.report("2026-12").get_json()["totals"]["total_kg"], 7.0)
 
     def test_months_list_newest_first(self):
