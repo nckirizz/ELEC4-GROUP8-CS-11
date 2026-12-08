@@ -48,10 +48,21 @@ CREATE TABLE IF NOT EXISTS violations (
 
 CREATE TABLE IF NOT EXISTS pipeline_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT,
+    source TEXT NOT NULL DEFAULT '',
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     stage TEXT NOT NULL,
     status TEXT NOT NULL,
     records_in INTEGER NOT NULL,
     records_out INTEGER NOT NULL,
+    rejected INTEGER NOT NULL DEFAULT 0,
     seconds REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pipeline_rejects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    row_no INTEGER,
+    reason TEXT NOT NULL
 );

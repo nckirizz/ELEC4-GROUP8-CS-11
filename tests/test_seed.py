@@ -45,6 +45,16 @@ class TestSeed(unittest.TestCase):
         statuses = {s["status"] for s in client.get("/api/summary").get_json()}
         self.assertEqual(statuses, {"compliant", "needs improvement"})
 
+    def test_seed_logs_one_real_pipeline_run_with_rejects(self):
+        client = self.app.test_client()
+        client.post("/api/login", json={"username": "enro01", "password": DEMO_PASSWORD})
+        runs = client.get("/api/pipeline/runs").get_json()
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(runs[0]["source"], "notebook_nov_extra.csv")
+        self.assertEqual([s["records_out"] for s in runs[0]["stages"]], [12, 6, 5, 5, 5])
+        rejects = client.get(f"/api/pipeline/runs/{runs[0]['run_id']}/rejects").get_json()
+        self.assertEqual(len(rejects), 7)
+
 
 if __name__ == "__main__":
     unittest.main()

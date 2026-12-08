@@ -7,6 +7,7 @@ All demo accounts share one password (DEMO_PASSWORD). Demo only.
 import random
 from contextlib import closing
 from datetime import date, timedelta
+from pathlib import Path
 from itertools import product
 
 from auth import hash_password
@@ -41,7 +42,16 @@ def seed_if_empty(db_path=None):
             return False
         _seed_all(conn)
         conn.commit()
+    _seed_pipeline_run(db_path)
     return True
+
+
+def _seed_pipeline_run(db_path):
+    """Run the real pipeline once on a notebook CSV, so the Pipeline page has a
+    run (with rejected rows) to show on a fresh database."""
+    from pipeline.run import run_pipeline        # imported here to avoid a circular import
+    csv_path = Path(__file__).with_name("data") / "raw" / "notebook_nov_extra.csv"
+    run_pipeline(str(csv_path), db_path, source=csv_path.name)
 
 
 def _seed_all(conn):

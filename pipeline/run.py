@@ -3,6 +3,7 @@
 Give a db_path to save the cleaned rows and the run log to SQLite.
 """
 import sys
+from pathlib import Path
 
 from database import init_db
 from pipeline.acquire import AcquireStage
@@ -14,9 +15,13 @@ from pipeline.validate import ValidateStage
 DEFAULT_CSV = "data/raw/collections_sample.csv"
 
 
-def run_pipeline(path=DEFAULT_CSV, db_path=None):
-    """Run stages in order; return (final_records, [StageResult, ...])."""
-    stages = [AcquireStage(path), ValidateStage(), CleanStage()]
+def run_pipeline(path=DEFAULT_CSV, db_path=None, stream=None, source=None, run_id=None):
+    """Run stages in order; return (final_records, [StageResult, ...]).
+
+    Give `stream` (an open text stream) instead of `path` for uploads.
+    With a db_path the cleaned rows are stored and the run is logged."""
+    acquire = AcquireStage(stream=stream) if stream is not None else AcquireStage(path)
+    stages = [acquire, ValidateStage(), CleanStage()]
     if db_path:
         init_db(db_path)
         stages.append(StoreStage(db_path))
@@ -29,7 +34,8 @@ def run_pipeline(path=DEFAULT_CSV, db_path=None):
         if result.status == "failed":
             break
     if db_path:
-        save_run_log(results, db_path)
+        label = source or (Path(path).name if stream is None else "upload")
+        save_run_log(results, db_path, source=label, run_id=run_id)
     return records, results
 
 

@@ -1,7 +1,10 @@
 """REST API under /api. Every error is JSON: {"error": "..."} with a status code."""
+import io
 import re
+import uuid
 from contextlib import closing
 
+from werkzeug.utils import secure_filename
 from flask import Blueprint, current_app, jsonify, request, session
 
 from auth import login_required, roles_required, verify_password
@@ -9,6 +12,7 @@ from database import get_connection
 from pipeline.clean import CleanStage
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
 from pipeline.store import StoreStage
+from pipeline.run import run_pipeline
 from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date
 
 api = Blueprint("api", __name__, url_prefix="/api")
@@ -193,14 +197,77 @@ def summary():
     return jsonify(summaries), 200
 
 
+RUN_ID_RE = re.compile(r"^[0-9a-f]{12}$")
+
+
 @api.get("/pipeline/runs")
 @login_required
 def pipeline_runs():
     with closing(_db()) as conn:
         rows = conn.execute(
-            "SELECT id, started_at, stage, status, records_in, records_out, seconds "
-            "FROM pipeline_runs ORDER BY id DESC LIMIT 50").fetchall()
+            "SELECT id, run_id, started_at, source, stage, status, records_in, "
+            "records_out, rejected, seconds FROM pipeline_runs "
+            "ORDER BY id DESC LIMIT 200").fetchall()
+    runs = {}
+    for row in rows:                      # newest first; group the stages of one run
+        key = row["run_id"] or f"row-{row['id']}"
+        run = runs.setdefault(key, {"run_id": row["run_id"], "started_at": row["started_at"],
+                                    "source": row["source"], "stages": []})
+        run["stages"].append({"stage": row["stage"], "status": row["status"],
+                              "records_in": row["records_in"], "records_out": row["records_out"],
+                              "rejected": row["rejected"], "seconds": row["seconds"]})
+    result = list(runs.values())[:20]
+    for run in result:
+        run["stages"].reverse()           # back to stage order
+    return jsonify(result), 200
+
+
+@api.get("/pipeline/runs/<run_id>/rejects")
+@login_required
+def run_rejects(run_id):
+    if not RUN_ID_RE.match(run_id):
+        return _error("invalid run id", 400)
+    with closing(_db()) as conn:
+        rows = conn.execute(
+            "SELECT stage, row_no AS row, reason FROM pipeline_rejects "
+            "WHERE run_id = ? ORDER BY id LIMIT 500", (run_id,)).fetchall()
     return jsonify([dict(r) for r in rows]), 200
+
+
+@api.post("/pipeline/upload")
+@roles_required("collector", "officer")
+def upload_csv():
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        return _error("choose a CSV file to upload", 400)
+    if not file.filename.lower().endswith(".csv"):
+        return _error("only .csv files are accepted", 400)
+    try:
+        text = file.stream.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return _error("the file must be UTF-8 text", 400)
+
+    run_id = uuid.uuid4().hex[:12]
+    source = secure_filename(file.filename)[:80] or "upload.csv"
+    _, results = run_pipeline(stream=io.StringIO(text, newline=""),
+                              db_path=current_app.config["DATABASE_PATH"],
+                              source=source, run_id=run_id)
+
+    if results[0].status == "failed":
+        return jsonify({"error": results[0].error, "run_id": run_id}), 400
+
+    stored = next((r for r in results if r.stage == "store"), None)
+    rejected = [{"stage": r.stage, **bad} for r in results for bad in r.rejected]
+    return jsonify({
+        "run_id": run_id,
+        "source": source,
+        "stages": [{"stage": r.stage, "status": r.status, "records_in": r.records_in,
+                    "records_out": r.records_out, "rejected": len(r.rejected),
+                    "ms": round(r.seconds * 1000, 1)} for r in results],
+        "saved": stored.records_out if stored else 0,
+        "rejected": rejected[:100],
+        "rejected_total": len(rejected),
+    }), 200
 
 
 @api.get("/reports/months")

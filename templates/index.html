@@ -29,14 +29,15 @@
     .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
     .scroll { overflow-x:auto; }
     .top { display:flex; justify-content:flex-end; align-items:center; gap:10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top a { color:var(--good); text-decoration:none; font-weight:600; margin-right:auto; }
+    .top nav { margin-right:auto; display:flex; gap:16px; }
+    .top a { color:var(--good); text-decoration:none; font-weight:600; }
     button.small { width:auto; margin:0; padding:5px 12px; background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:400; }
   </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <a href="/report">Monthly report</a>
+    <nav><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a></nav>
     <span id="who"></span>
     <button id="logout" class="small">Log out</button>
   </div>

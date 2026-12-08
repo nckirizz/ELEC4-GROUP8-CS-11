@@ -1,0 +1,13 @@
+date,purok,waste_type,weight_kg,collector
+2026-11-21,Purok 1,recyclable,38.5,Collector 1
+2026-11-21,purok 2,Biodegradable,72,Collector 1
+2026-11-21,Purok 3,residual,55.2,Collector 1
+2026-11-22,Purok 4,special,6.5,Collector 2
+11/22/2026,Purok 5,recyclable,21,Collector 2
+2026-11-22,Purok 5,plastic,30,Collector 2
+2026-11-21,Purok 6,residual,-12,Collector 1
+2026-11-22,,biodegradable,40,Collector 2
+2026-11-22,Purok 7,residual,abc,Collector 2
+2026-13-01,Purok 8,recyclable,15,Collector 1
+2099-01-01,Purok 8,recyclable,15,Collector 1
+2026-11-21,Purok 1,recyclable,38.5,Collector 1
