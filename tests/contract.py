@@ -4,11 +4,13 @@ Not collected by `unittest discover` (the file name does not start with test_).
 An adapter supplies: post(payload, anonymous=False), home_html(), count() and db_path.
 tests/test_compare.py and ai-slop/build_comparison.py use it for both versions.
 """
+import gc
 import os
 import sqlite3
 import sys
 import tempfile
 import unittest
+import warnings
 from contextlib import closing
 from pathlib import Path
 
@@ -154,9 +156,16 @@ class SlopAdapter:
         app_slop.DB = self.db_path
         app_slop.init_db()
         app_slop.app.logger.disabled = True        # keep the expected crashes out of the output
+        # The slop code never closes its database connections, so Python raises a
+        # ResourceWarning for each one. Hide those for the slop checks only.
+        self._warnings = warnings.catch_warnings()
+        self._warnings.__enter__()
+        warnings.simplefilter("ignore", ResourceWarning)
         self.client = app_slop.app.test_client()
 
     def tearDown(self):
+        gc.collect()
+        self._warnings.__exit__(None, None, None)
         sys.path.remove(str(ROOT / "ai-slop"))
 
     def post(self, payload, anonymous=False):
