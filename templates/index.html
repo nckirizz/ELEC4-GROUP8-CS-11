@@ -132,9 +132,30 @@ async function refresh() {
     `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td></tr>`).join("");
 }
 
-async function loadWeather() {
-  let w;
-  try { w = await getJSON("/api/weather"); } catch (e) { w = { available: false }; }
+const RAIN_MM_WARNING = 5;
+const WX_CODES = {0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Light drizzle",53:"Drizzle",
+  55:"Heavy drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",80:"Rain showers",81:"Rain showers",82:"Heavy showers",
+  95:"Thunderstorm",96:"Thunderstorm",99:"Thunderstorm"};
+
+// Plan B: ask Open-Meteo straight from the visitor's browser. The server's own request can be refused
+// (HTTP 429) because Render shares its outgoing address with many apps, but each visitor has their own.
+async function weatherFromBrowser() {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=16.0214&longitude=120.2316&timezone=Asia%2FManila&forecast_days=7"
+    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const d = (await res.json()).daily;
+    return { available: true, place: "Lingayen, Pangasinan", stale: false, viaBrowser: true,
+      days: d.time.map((date, i) => ({ date, summary: WX_CODES[d.weather_code[i]] || "Mixed",
+        high_c: d.temperature_2m_max[i], low_c: d.temperature_2m_min[i],
+        rain_mm: d.precipitation_sum[i] || 0, rainy: (d.precipitation_sum[i] || 0) >= RAIN_MM_WARNING })) };
+  } finally { clearTimeout(timer); }
+}
+
+function showWeather(w) {
   if (!w.available) {
     $("wx").innerHTML = "";
     $("wx-note").textContent = w.message || "Weather is not available right now. The rest of the system is not affected.";
@@ -146,7 +167,16 @@ async function loadWeather() {
      ${esc(d.summary)}<small>${esc(Math.round(d.low_c))}-${esc(Math.round(d.high_c))} &deg;C</small><small>${esc(d.rain_mm)} mm${d.rainy ? " (wet)" : ""}</small></div>`).join("");
   const wet = w.days.filter((d) => d.rainy).length;
   $("wx-note").textContent = (wet ? wet + " wet day(s) ahead: schedule biodegradable pickups early, wet waste is heavier. " : "No heavy rain expected. ")
-    + (w.stale ? "Showing the last saved forecast." : "");
+    + (w.stale ? "Showing the last saved forecast. " : "") + (w.viaBrowser ? "Loaded directly from Open-Meteo." : "");
+}
+
+async function loadWeather() {
+  let w;
+  try { w = await getJSON("/api/weather"); } catch (e) { w = { available: false }; }
+  if (!w.available) {
+    try { w = await weatherFromBrowser(); } catch (e) { /* keep the friendly message */ }
+  }
+  showWeather(w);
 }
 
 function report(el, result, okText) {

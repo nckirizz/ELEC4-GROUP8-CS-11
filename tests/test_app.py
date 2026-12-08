@@ -30,6 +30,18 @@ class TestApp(unittest.TestCase):
         self.assertIn(b"AI slop vs. engineered", res.data)
         self.assertIn(b"slop-desktop.png", res.data)
 
+    def test_dashboard_has_browser_fallback_for_weather(self):
+        client = self.client
+        db = os.path.join(tempfile.mkdtemp(), "w.db")
+        from auth import add_user
+        app = create_app(db, seed=False)
+        add_user(db, "enro", "Enro", "enro", "pw-enro")
+        c = app.test_client()
+        c.post("/api/login", json={"username": "enro", "password": "pw-enro"})
+        html = c.get("/").data
+        self.assertIn(b"weatherFromBrowser", html)
+        self.assertIn(b"api.open-meteo.com", html)
+
     def test_architecture_page_is_public_and_has_legend(self):
         res = self.client.get("/architecture")
         self.assertEqual(res.status_code, 200)
