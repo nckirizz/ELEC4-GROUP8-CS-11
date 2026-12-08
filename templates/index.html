@@ -28,6 +28,9 @@
     button { background:var(--good); color:#fff; border:0; cursor:pointer; margin-top:10px; font-weight:600; }
     .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
     .scroll { overflow-x:auto; }
+    .wx { display:grid; grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); gap:6px; }
+    .wx div { border:1px solid var(--line); border-radius:8px; padding:6px; font-size:.8rem; text-align:center; }
+    .wx b { display:block; } .wx .rain { border:2px solid var(--bad); } .wx small { color:var(--muted); display:block; }
     td:first-child { white-space:nowrap; }
     @media (max-width: 600px) { .barcell { display:none; } main { padding:14px 10px 40px; } .card { padding:12px; } table { font-size:.82rem; } th, td { padding:7px 3px; } }
     @media (max-width: 420px) { table { font-size:.76rem; } th, td { padding:7px 2px; } }
@@ -53,6 +56,12 @@
       <thead><tr><th>Purok</th><th>Total kg</th><th>Diversion</th><th class="barcell"></th><th>Violations</th><th>Status</th></tr></thead>
       <tbody id="summary"><tr><td colspan="6">Loading...</td></tr></tbody>
     </table></div>
+  </section>
+
+  <section class="card" id="weather-card">
+    <h2>Weather this week <span id="wx-place" class="sub"></span></h2>
+    <div id="wx" class="wx"><span class="sub">Loading...</span></div>
+    <p id="wx-note" class="sub"></p>
   </section>
 
   <section class="card" id="forms-collection">
@@ -123,6 +132,23 @@ async function refresh() {
     `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td></tr>`).join("");
 }
 
+async function loadWeather() {
+  let w;
+  try { w = await getJSON("/api/weather"); } catch (e) { w = { available: false }; }
+  if (!w.available) {
+    $("wx").innerHTML = "";
+    $("wx-note").textContent = w.message || "Weather is not available right now. The rest of the system is not affected.";
+    return;
+  }
+  $("wx-place").textContent = "(" + w.place + ")";
+  $("wx").innerHTML = w.days.map((d) =>
+    `<div class="${d.rainy ? "rain" : ""}"><b>${esc(new Date(d.date + "T00:00").toLocaleDateString("en-PH", { weekday: "short", day: "numeric" }))}</b>
+     ${esc(d.summary)}<small>${esc(Math.round(d.low_c))}-${esc(Math.round(d.high_c))} &deg;C</small><small>${esc(d.rain_mm)} mm${d.rainy ? " (wet)" : ""}</small></div>`).join("");
+  const wet = w.days.filter((d) => d.rainy).length;
+  $("wx-note").textContent = (wet ? wet + " wet day(s) ahead: schedule biodegradable pickups early, wet waste is heavier. " : "No heavy rain expected. ")
+    + (w.stale ? "Showing the last saved forecast." : "");
+}
+
 function report(el, result, okText) {
   el.className = "msg " + (result.ok ? "ok" : "err");
   el.textContent = result.ok ? okText : result.data.error;
@@ -161,6 +187,7 @@ async function init() {
     $("forms-violation").style.display = "none";
   }
   refresh();
+  loadWeather();
 }
 init();
 </script>

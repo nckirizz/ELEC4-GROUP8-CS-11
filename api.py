@@ -12,6 +12,7 @@ from database import get_connection
 from pipeline.clean import CleanStage
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
 from pipeline.store import StoreStage
+import weather
 from pipeline.run import run_pipeline
 from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date
 
@@ -179,6 +180,13 @@ def add_violation():
         new_id = cur.lastrowid
     return jsonify({"id": new_id, "recorded_on": recorded_on, "purok": purok,
                     "violation_type": kind, "description": description}), 201
+
+
+@api.get("/weather")
+@login_required
+def weather_forecast():
+    """Always answers 200. When Open-Meteo is down the body says available: false."""
+    return jsonify(weather.get_forecast()), 200
 
 
 @api.get("/summary")
