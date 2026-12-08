@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture - Barangay Waste Log</title>
+  <style>
+    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc;
+            --live:#2f8f4e; --sim:#b7791f; --plan:#5a6fb0; --off:#7a7f7c; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731;
+              --live:#58c47a; --sim:#e0b04f; --plan:#8fa3e6; --off:#98a09b; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .top { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.9rem; margin-bottom:8px; }
+    .top a { color:var(--live); text-decoration:none; font-weight:600; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.85rem; }
+    .tag { display:inline-block; font-size:.72rem; font-weight:700; padding:1px 7px; border-radius:99px;
+           border:1.5px solid currentColor; vertical-align:middle; white-space:nowrap; }
+    .tag.live { color:var(--live); } .tag.sim { color:var(--sim); border-style:dashed; }
+    .tag.plan { color:var(--plan); border-style:dotted; } .tag.off { color:var(--off); border-style:double; border-width:3px; }
+    .layer { border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--bg); }
+    .layer > b { display:block; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:8px; }
+    .boxes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:8px; }
+    .box { background:var(--card); border:1.5px solid var(--live); border-radius:8px; padding:9px; font-size:.86rem; }
+    .box.sim { border:1.5px dashed var(--sim); } .box.plan { border:1.5px dotted var(--plan); }
+    .box.off { border:3px double var(--off); }
+    .box b { display:block; margin-bottom:3px; } .box span.d { color:var(--muted); font-size:.8rem; display:block; margin-top:4px; }
+    .link { text-align:center; color:var(--muted); font-size:.8rem; padding:4px 0; }
+    .link::before { content:"\2193  "; font-size:1rem; }
+    .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; }
+    .step { flex:1 1 130px; border:1px solid var(--line); border-radius:8px; padding:8px; background:var(--bg); font-size:.85rem; }
+    .step b { display:block; } .arrow { align-self:center; color:var(--muted); }
+    ol.steps { margin:0; padding-left:20px; font-size:.9rem; } ol.steps li { margin-bottom:6px; }
+    ul.nb { margin:0; padding-left:20px; font-size:.9rem; } ul.nb li { margin-bottom:6px; }
+    .hint { color:var(--muted); font-size:.85rem; }
+    @media (max-width:560px) { .arrow { display:none; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="/">Dashboard</a><a href="/report">Monthly report</a><a href="/pipeline">Pipeline</a><a href="/compare">Compare</a></div>
+  <h1>System architecture</h1>
+  <p class="sub">How the Barangay Solid Waste Collection Log is put together, and which parts really exist today.</p>
+
+  <section class="card" aria-label="Status legend">
+    <h2>Status legend</h2>
+    <div class="legend">
+      <span><span class="tag live">LIVE</span> built and running</span>
+      <span><span class="tag sim">SIMULATED</span> works with demo data</span>
+      <span><span class="tag plan">PLANNED</span> designed, not built</span>
+      <span><span class="tag off">INACTIVE</span> built but switched off</span>
+    </div>
+    <p class="hint">Each status has its own border style, so it can be told apart without color.</p>
+  </section>
+
+  <section class="card" aria-label="Layered architecture">
+    <h2>Layers</h2>
+    <div class="layer"><b>Users</b>
+      <div class="boxes">
+        <div class="box"><span class="tag live">LIVE</span><b>Barangay officer</b>Adds and edits collections and violations.</div>
+        <div class="box"><span class="tag live">LIVE</span><b>Collector</b>Logs collections from the route.</div>
+        <div class="box"><span class="tag live">LIVE</span><b>ENRO</b>Read-only: views reports.</div>
+      </div>
+    </div>
+    <div class="link">HTTPS, browser (phone or laptop)</div>
+    <div class="layer"><b>Presentation</b>
+      <div class="boxes">
+        <div class="box"><span class="tag live">LIVE</span><b>Web pages</b>Login, dashboard, monthly report, pipeline, compare, architecture.<span class="d">Flask templates, inline SVG charts</span></div>
+      </div>
+    </div>
+    <div class="link">fetch() calls to /api (JSON)</div>
+    <div class="layer"><b>Application</b>
+      <div class="boxes">
+        <div class="box"><span class="tag live">LIVE</span><b>REST API</b>Collections, violations, summary, reports, pipeline.<span class="d">api.py (Flask Blueprint)</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Login and roles</b>Hashed passwords, session cookie, 401 and 403 answers.<span class="d">auth.py</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Data pipeline</b>Acquire, Validate, Clean, Store, Process.<span class="d">pipeline/ package</span></div>
+      </div>
+    </div>
+    <div class="link">parameterized SQL</div>
+    <div class="layer"><b>Data</b>
+      <div class="boxes">
+        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Puroks, routes, collections, violations, users, pipeline runs and rejects.<span class="d">waste.db from schema.sql</span></div>
+        <div class="box sim"><span class="tag sim">SIMULATED</span><b>Demo data</b>136 collections, 30 violations and 60 accounts are seeded for the demo.<span class="d">seed.py</span></div>
+      </div>
+    </div>
+    <div class="link">outside the system</div>
+    <div class="layer"><b>External services</b>
+      <div class="boxes">
+        <div class="box plan"><span class="tag plan">PLANNED</span><b>Open-Meteo weather</b>Shows rainfall next to collection days. Free, no key needed.<span class="d">Will use a timeout, a cache and a friendly message when it fails.</span></div>
+        <div class="box plan"><span class="tag plan">PLANNED</span><b>SMS to collectors</b>Route reminders.<span class="d">Not part of this case study</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Deployment pipeline">
+    <h2>Deployment pipeline</h2>
+    <div class="flow">
+      <div class="step"><b>1. Code</b>Group members commit on their own branches.</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>2. Pull request</b>Reviewed and merged into main on GitHub.</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>3. Render build</b>Installs requirements.txt.</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>4. Start</b>gunicorn runs the Flask app.</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>5. Live site</b>barangay-waste-log.onrender.com</div>
+    </div>
+    <p class="hint"><span class="tag live">LIVE</span> Automatic deploy on every merge to main. Render's free plan has no permanent disk, so the database is re-seeded with demo data when the app restarts.</p>
+  </section>
+
+  <section class="card" aria-label="Processing pipeline">
+    <h2>Processing pipeline</h2>
+    <div class="flow">
+      <div class="step"><b>Acquire</b>CSV or form</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>Validate</b>reject bad rows</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>Clean</b>trim, dedupe</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>Store</b>SQLite</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>Process</b>diversion rate</div>
+    </div>
+    <p class="hint"><span class="tag live">LIVE</span> Diversion rate = (biodegradable + recyclable kg) / total kg. A purok is compliant at 50% or more (a group assumption).</p>
+  </section>
+
+  <section class="card" aria-label="Runtime flows">
+    <h2>Two runtime flows</h2>
+    <p><b>A. A collector logs a record</b></p>
+    <ol class="steps">
+      <li>The collector logs in. The server checks the hashed password and sets a session cookie.</li>
+      <li>The form sends the record to <code>POST /api/collections</code>.</li>
+      <li>The API checks the role, then the pipeline validates the record (weight range, waste type, real and non-future date, no duplicate).</li>
+      <li>A valid record is saved to SQLite. A bad one gets a clear 400 or 409 answer in JSON.</li>
+      <li>The dashboard asks <code>/api/summary</code> and shows the new totals.</li>
+    </ol>
+    <p><b>B. An officer uploads a CSV</b></p>
+    <ol class="steps">
+      <li>The officer picks a file on the Pipeline page (up to 1 MB and 2,000 rows).</li>
+      <li>All five stages run. Rejected rows are logged with the row number and reason.</li>
+      <li>Good rows are stored and the run is saved to the run log.</li>
+      <li>The page shows how many rows were accepted and rejected, and lists the reasons.</li>
+    </ol>
+  </section>
+
+  <section class="card" aria-label="Not built">
+    <h2>What is not built</h2>
+    <ul class="nb">
+      <li>Open-Meteo weather (planned, shown above as <span class="tag plan">PLANNED</span>).</li>
+      <li>A page for creating accounts. Accounts are created by an administrator, as in a real barangay system.</li>
+      <li>A permanent database on the live site. It resets on restart because of the free hosting plan.</li>
+      <li>SMS or email alerts, and a mobile app.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

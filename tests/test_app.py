@@ -30,6 +30,12 @@ class TestApp(unittest.TestCase):
         self.assertIn(b"AI slop vs. engineered", res.data)
         self.assertIn(b"slop-desktop.png", res.data)
 
+    def test_architecture_page_is_public_and_has_legend(self):
+        res = self.client.get("/architecture")
+        self.assertEqual(res.status_code, 200)
+        for word in (b"LIVE", b"SIMULATED", b"PLANNED", b"INACTIVE", b"What is not built"):
+            self.assertIn(word, res.data)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,10 @@ def create_app(db_path=None, seed=None):
             return redirect("/login")
         return render_template("pipeline.html")
 
+    @app.get("/architecture")
+    def architecture_page():
+        return render_template("architecture.html")
+
     @app.get("/compare")
     def compare_page():
         results_file = Path(__file__).with_name("static") / "compare" / "results.json"
