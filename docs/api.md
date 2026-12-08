@@ -22,3 +22,13 @@ CSV pipeline accept exactly the same data.
 
 Login: `POST /api/login`, `POST /api/logout`, `GET /api/me`. Every endpoint except
 `/api/health` and `/api/login` needs a login (401). ENRO accounts cannot add data (403).
+
+## GET /api/weather
+
+Needs login (any role). Always returns 200.
+
+- Forecast available: `{"available": true, "place": "Lingayen, Pangasinan", "stale": false, "days": [{"date", "summary", "high_c", "low_c", "rain_mm", "rainy"}]}` (7 days). `rainy` is true at 5 mm or more.
+- Open-Meteo down and nothing saved: `{"available": false, "message": "Weather is not available right now. The rest of the system is not affected."}`
+- Open-Meteo down but an earlier answer exists: the earlier answer with `"stale": true`.
+
+Source: Open-Meteo (free, no key). 5-second timeout, 30-minute cache. Place is set by `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_PLACE` (defaults: Lingayen).

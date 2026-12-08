@@ -91,7 +91,7 @@
     <div class="link">outside the system</div>
     <div class="layer"><b>External services</b>
       <div class="boxes">
-        <div class="box plan"><span class="tag plan">PLANNED</span><b>Open-Meteo weather</b>Shows rainfall next to collection days. Free, no key needed.<span class="d">Will use a timeout, a cache and a friendly message when it fails.</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo weather</b>7-day forecast for Lingayen on the dashboard. Wet days are flagged for pickup planning. Free, no key needed.<span class="d">weather.py: 5-second timeout, 30-minute cache, last good answer reused, friendly message when it fails.</span></div>
         <div class="box plan"><span class="tag plan">PLANNED</span><b>SMS to collectors</b>Route reminders.<span class="d">Not part of this case study</span></div>
       </div>
     </div>
@@ -143,10 +143,9 @@
   <section class="card" aria-label="Not built">
     <h2>What is not built</h2>
     <ul class="nb">
-      <li>Open-Meteo weather (planned, shown above as <span class="tag plan">PLANNED</span>).</li>
       <li>A page for creating accounts. Accounts are created by an administrator, as in a real barangay system.</li>
       <li>A permanent database on the live site. It resets on restart because of the free hosting plan.</li>
-      <li>SMS or email alerts, and a mobile app.</li>
+      <li>SMS or email alerts, and a mobile app (SMS is shown above as <span class="tag plan">PLANNED</span>).</li>
     </ul>
   </section>
 </main>
