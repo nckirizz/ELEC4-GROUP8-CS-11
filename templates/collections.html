@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collections - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+  <style>
+    .actcol { display:none; } body.officer .actcol { display:table-cell; white-space:nowrap; }
+    td:first-child { white-space:nowrap; }
+  </style>
+</head>
+<body class="{{ session.get('role', '') }}">
+{% include "_nav.html" %}
+<main>
+  <h1>Collections <span class="qtip" data-tip="{% if session.get('role') == 'collector' %}Garbage you picked up on your routes: date, purok, waste type and weight. You can only log and see the puroks on your own routes.{% else %}Garbage picked up per purok: date, waste type and weight. Add one at the top; every collection is listed below.{% endif %}"></span></h1>
+
+  {% if session.get("role") in ("officer", "collector") %}
+  <section class="card" id="add">
+    <h2>Add a collection</h2>
+    <div class="grid">
+      <div><label for="c-date">Date</label><input id="c-date" type="date"></div>
+      <div><label for="c-barangay">Barangay</label><select id="c-barangay"></select></div>
+      <div><label for="c-purok">Purok</label><select id="c-purok"></select></div>
+    </div>
+    <p class="sub" style="margin:12px 0 4px">Kilos per waste type <span class="qtip" data-tip="One pickup usually has several waste types. Type the kilos for each type you collected and leave the others empty; each one is saved as its own record."></span></p>
+    <div class="grid kg-grid">
+      <div><label for="kg-biodegradable">Biodegradable (kg)</label><input id="kg-biodegradable" data-kg="biodegradable" type="number" step="0.1" min="0" inputmode="decimal"></div>
+      <div><label for="kg-recyclable">Recyclable (kg)</label><input id="kg-recyclable" data-kg="recyclable" type="number" step="0.1" min="0" inputmode="decimal"></div>
+      <div><label for="kg-residual">Residual (kg)</label><input id="kg-residual" data-kg="residual" type="number" step="0.1" min="0" inputmode="decimal"></div>
+      <div><label for="kg-special">Special (kg)</label><input id="kg-special" data-kg="special" type="number" step="0.1" min="0" inputmode="decimal"></div>
+    </div>
+    <button id="c-save">Save collection</button>
+    <div class="msg" id="c-msg" role="status"></div>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>{{ "My collections" if session.get("role") == "collector" else "All collections" }} <span class="sub" id="count"></span></h2>
+    <div class="toolbar">
+      <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
+      <div><label for="f-purok">Purok</label><select id="f-purok"><option value="">All puroks</option></select></div>
+      <div><label for="f-type">Waste type</label>
+        <select id="f-type"><option value="">All types</option><option>biodegradable</option><option>recyclable</option><option>residual</option><option>special</option></select></div>
+      <div><label for="f-month">Month</label>
+        <select id="f-month"><option value="">All months</option><option value="2026-10">October 2026</option><option value="2026-11">November 2026</option><option value="2026-12">December 2026</option></select></div>
+    </div>
+    <div class="scroll tall"><table id="t-c">
+      <thead><tr><th>Date</th><th>Barangay</th><th>Purok</th><th>Type</th><th>kg</th><th class="actcol nosort">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="msg" id="t-msg" role="status"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2>Edit collection</h2>
+  <label for="ec-date">Date</label><input id="ec-date" type="date">
+  <label for="ec-barangay">Barangay</label><select id="ec-barangay"></select>
+  <label for="ec-purok">Purok</label><select id="ec-purok"></select>
+  <label for="ec-type">Waste type</label>
+  <select id="ec-type"><option>biodegradable</option><option>recyclable</option><option>residual</option><option>special</option></select>
+  <label for="ec-kg">Weight (kg)</label><input id="ec-kg" type="number" step="0.1" min="0">
+  <div class="msg err" id="ec-msg"></div>
+  <div class="row"><button class="primary" id="ec-save">Save changes</button><button id="ec-cancel">Cancel</button></div>
+</dialog>
+
+<script>
+const OFFICER = "{{ session.get('role') }}" === "officer";
+let ROWS = [];
+const actions = (id) => OFFICER ? `<td class="actcol"><button class="small" data-edit="${id}">Edit</button><button class="small danger" data-del="${id}">Delete</button></td>` : "";
+
+async function load() {
+  const q = new URLSearchParams({ limit: 2000 });
+  [["barangay", "f-barangay"], ["purok", "f-purok"], ["waste_type", "f-type"], ["month", "f-month"]].forEach(([k, id]) => { if ($(id).value) q.set(k, $(id).value); });
+  ROWS = await getJSON("/api/collections?" + q);
+  $("rows").innerHTML = ROWS.length ? ROWS.map((r) =>
+    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.barangay)}</td><td>${esc(r.purok)}</td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td>${actions(r.id)}</tr>`).join("")
+    : '<tr><td colspan="6">No collections match.</td></tr>';
+  const kg = ROWS.reduce((a, r) => a + r.weight_kg, 0);
+  $("count").textContent = `(${ROWS.length} records, ${Math.round(kg).toLocaleString()} kg)`;
+}
+
+["f-purok", "f-type", "f-month"].forEach((id) => $(id).addEventListener("change", load));
+$("f-barangay").addEventListener("change", () => {
+  const list = PUROKS.filter((p) => p.barangay === $("f-barangay").value);
+  $("f-purok").innerHTML = '<option value="">All puroks</option>' + list.map((p) => `<option>${esc(p.name)}</option>`).join("");
+  load();
+});
+
+// Save one record per waste type that has kilos. Every box is checked first, so a typo
+// saves nothing; then each type is sent to the API (which validates it again).
+if ($("c-save")) $("c-save").addEventListener("click", async () => {
+  const boxes = [...document.querySelectorAll("[data-kg]")].filter((i) => i.value.trim() !== "");
+  const msg = $("c-msg");
+  msg.className = "msg err";
+  if (!boxes.length) { msg.textContent = "Type the kilos for at least one waste type."; return; }
+  const bad = boxes.find((i) => !(Number(i.value) > 0));
+  if (bad) { msg.textContent = bad.dataset.kg + ": kilos must be more than 0."; bad.focus(); return; }
+  const saved = [], problems = [];
+  for (const i of boxes) {
+    const r = await sendJSON("/api/collections", { date: $("c-date").value, barangay: $("c-barangay").value,
+      purok: $("c-purok").value, waste_type: i.dataset.kg, weight_kg: i.value });
+    if (r.ok) { saved.push(i.dataset.kg); i.value = ""; } else problems.push(i.dataset.kg + ": " + r.data.error);
+  }
+  msg.className = "msg " + (problems.length ? "err" : "ok");
+  msg.textContent = (saved.length ? "Saved: " + saved.join(", ") + ". " : "") + problems.join(" ");
+  if (saved.length) load();
+});
+
+document.addEventListener("click", async (ev) => {
+  const d = ev.target.dataset;
+  if (d.edit) {
+    const r = ROWS.find((x) => x.id === Number(d.edit));
+    $("ec-date").value = r.collected_on; linkAreaSelects("ec-barangay", "ec-purok", r.barangay, r.purok); $("ec-type").value = r.waste_type;
+    $("ec-kg").value = r.weight_kg; $("ec-msg").textContent = ""; $("dlg").dataset.id = r.id; $("dlg").showModal();
+  } else if (d.del) {
+    if (!confirm("Delete this collection record? This cannot be undone.")) return;
+    const res = await sendMethod("DELETE", "/api/collections/" + d.del);
+    report($("t-msg"), res, "Collection deleted."); if (res.ok) load();
+  }
+});
+$("ec-cancel").onclick = () => $("dlg").close();
+$("ec-save").onclick = async () => {
+  const res = await sendMethod("PUT", "/api/collections/" + $("dlg").dataset.id, { date: $("ec-date").value, barangay: $("ec-barangay").value,
+    purok: $("ec-purok").value, waste_type: $("ec-type").value, weight_kg: $("ec-kg").value });
+  if (!res.ok) { $("ec-msg").textContent = res.data.error; return; }
+  $("dlg").close(); report($("t-msg"), res, "Collection updated."); load();
+};
+
+(async () => {
+  await loadAreas({{ 'true' if session.get('role') == 'collector' else 'false' }});
+  fillBarangays("f-barangay", true);
+  if ($("c-date")) { $("c-date").value = todayISO(); linkAreaSelects("c-barangay", "c-purok"); }
+  await load();
+  enableSort($("t-c"));
+})();
+</script>
+</body>
+</html>

@@ -38,9 +38,10 @@ class TestApp(unittest.TestCase):
         add_user(db, "enro", "Enro", "enro", "pw-enro")
         c = app.test_client()
         c.post("/api/login", json={"username": "enro", "password": "pw-enro"})
-        html = c.get("/").data
-        self.assertIn(b"weatherFromBrowser", html)
-        self.assertIn(b"api.open-meteo.com", html)
+        self.assertIn(b"/static/weather.js", c.get("/").data)
+        script = c.get("/static/weather.js").data
+        self.assertIn(b"weatherFromBrowser", script)
+        self.assertIn(b"api.open-meteo.com", script)
 
     def test_architecture_page_is_public_and_has_legend(self):
         res = self.client.get("/architecture")

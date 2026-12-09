@@ -64,3 +64,13 @@ Each barangay has puroks. Collections, violations and routes point at a purok.
 | POST | /api/routes | officer | name, barangay, purok, day, stops, collector_id | 201 created | 400 invalid, 403 |
 | PUT | /api/routes/<id> | officer | same as POST | 200 | 400, 403, 404 |
 | DELETE | /api/routes/<id> | officer | - | 200 | 403, 404 |
+
+
+## Added later
+
+| Method | Path | Role | Notes |
+|---|---|---|---|
+| GET | /api/collections?month=2026-10 | any | `month` must look like `YYYY-MM`; `limit` can be up to 2000 |
+| GET | /api/contacts | any | `[{"name","role","phone"}]`, officers first; no usernames |
+| POST / PUT | /api/users[/id] | officer | optional `phone`, a Philippine mobile number (`0917 123 4567`); 400 if it is not one |
+| POST / PUT | /api/routes[/id] | officer | optional `time` as `HH:MM` (24-hour, default `06:00`); 400 otherwise. Route rows also return `time` and `collector_phone` |

@@ -1,5 +1,5 @@
 """Stage 2: Validate. Several Rule classes share one interface (polymorphism)."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 from pipeline.base import PipelineStage
 from pipeline.exceptions import ValidationError
@@ -54,6 +54,15 @@ class WeightRule(Rule):
                                   row.get("_row"))
 
 
+# Lingayen time (UTC+8). The server on Render runs on UTC, eight hours behind, so "today" must be
+# worked out in Philippine time or a 6 AM collection would look like it is in the future.
+MANILA = timezone(timedelta(hours=8))
+
+
+def today_in_lingayen():
+    return datetime.now(MANILA).date()
+
+
 class DateRule(Rule):
     def __init__(self, today=None):
         self._today = today          # tests can pass a fixed "today"
@@ -63,7 +72,7 @@ class DateRule(Rule):
             when = parse_date(row["date"])
         except ValueError:
             raise ValidationError("date", "invalid date", row.get("_row")) from None
-        if when > (self._today or date.today()):
+        if when > (self._today or today_in_lingayen()):
             raise ValidationError("date", "date is in the future", row.get("_row"))
 
 

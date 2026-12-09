@@ -15,7 +15,7 @@ from database import get_connection
 
 DEMO_PASSWORD = "waste2026"
 USERS_PER_ROLE = 20
-VIOLATION_COUNT = 60
+VIOLATION_COUNT = 90
 ROUTE_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 ROUTE_TIMES = ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]
 WEEKDAY = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
@@ -32,6 +32,10 @@ WEIGHT_RANGE = {"biodegradable": (90, 160), "recyclable": (25, 70),
                 "residual": (60, 130), "special": (2, 15)}
 VIOLATIONS = ["Mixed waste", "Unsegregated biodegradable", "Residual in recyclable bin",
               "Improper container", "Burning of waste", "Illegal dumping"]
+# Each collector covers barangays that are close to each other: collectors 01-10 work Maniboc and
+# Pangapisan North, collectors 11-20 work Libsong East and Poblacion.
+AREAS = [("Maniboc", "Pangapisan North"), ("Libsong East", "Poblacion")]
+
 # Street names per sample barangay, as listed by a Lingayen resident from Google Maps (checked
 # against the BIR zonal-value listing). Which purok a street falls in is NOT known, so every route
 # lists streets of its barangay (a long street can cross a barangay boundary).
@@ -80,9 +84,11 @@ def _seed_all(conn):
         for n in range(USERS_PER_ROLE):
             first, last = names[index * USERS_PER_ROLE + n]
             cur = conn.execute(
-                "INSERT INTO users (username, full_name, role, password_hash) "
-                "VALUES (?, ?, ?, ?)",
-                (f"{role}{n + 1:02d}", f"{first} {last}", role, shared_hash))
+                "INSERT INTO users (username, full_name, role, password_hash, phone, area) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (f"{role}{n + 1:02d}", f"{first} {last}", role, shared_hash,
+                 f"0900 000 {index * USERS_PER_ROLE + n + 1:04d}",
+                 ",".join(AREAS[n * len(AREAS) // USERS_PER_ROLE]) if role == "collector" else ""))
             ids[role].append(cur.lastrowid)
 
     # Puroks come from database.init_db (Purok 1 to 8 in each of the four sample barangays).
@@ -94,9 +100,13 @@ def _seed_all(conn):
     # One collection route per purok. Days rotate Mon to Sat; each of the 20 collectors covers
     # one or two routes. A route lists the streets the collector passes (real street names of that barangay).
     routes = []
+    per_group = USERS_PER_ROLE // len(AREAS)
+    used = {g: 0 for g in range(len(AREAS))}
     for i, purok_id in enumerate(purok_ids):
         day = ROUTE_DAYS[i % len(ROUTE_DAYS)]
-        collector_id = ids["collector"][i % USERS_PER_ROLE]
+        group = next(g for g, names in enumerate(AREAS) if barangay_of[purok_id] in names)
+        collector_id = ids["collector"][group * per_group + used[group] % per_group]   # a collector of that area
+        used[group] += 1
         streets = STREETS[barangay_of[purok_id]]
         stops = "; ".join(streets[(i + k) % len(streets)] for k in range(min(3, len(streets))))
         cur = conn.execute(
@@ -108,10 +118,10 @@ def _seed_all(conn):
     # How well each purok segregates: above 1 means more compostable/recyclable waste.
     discipline = {pid: rng.uniform(0.55, 1.45) for pid in purok_ids}
 
-    start = date(2026, 11, 1)
-    november = [start + timedelta(days=d) for d in range(30)]
+    start = date(2026, 10, 1)                     # October and November
+    season = [start + timedelta(days=d) for d in range(61)]
     for route_id, purok_id, day, collector_id in routes:
-        for when in (d for d in november if d.weekday() == WEEKDAY[day]):
+        for when in (d for d in season if d.weekday() == WEEKDAY[day]):
             for kind, (low, high) in WEIGHT_RANGE.items():
                 factor = discipline[purok_id]
                 if kind in ("biodegradable", "recyclable"):
@@ -128,7 +138,7 @@ def _seed_all(conn):
                     (when.isoformat(), purok_id, kind, kg, collector_id, route_id))
 
     for _ in range(VIOLATION_COUNT):
-        when = rng.choice(november)
+        when = rng.choice(season)
         conn.execute(
             "INSERT INTO violations "
             "(recorded_on, purok_id, violation_type, description, recorded_by, resolved) "

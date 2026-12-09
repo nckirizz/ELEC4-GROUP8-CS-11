@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Violations - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+  <style>
+    .actcol { display:none; } body.officer .actcol { display:table-cell; white-space:nowrap; }
+    dialog .chk { display:flex; align-items:center; gap:8px; } dialog .chk input { width:auto; }
+    td:first-child { white-space:nowrap; }
+  </style>
+</head>
+<body class="{{ session.get('role', '') }}">
+{% include "_nav.html" %}
+<main>
+  <h1>Segregation violations <span class="qtip" data-tip="Households or puroks that did not segregate their waste properly. Log one at the top; every violation is listed below. Officers mark them resolved.{% if session.get('role') == 'collector' %} You can only log and see the puroks on your own routes.{% endif %}"></span></h1>
+
+  {% if session.get("role") in ("officer", "collector") %}
+  <section class="card" id="add">
+    <h2>Log a violation</h2>
+    <div class="grid">
+      <div><label for="v-date">Date</label><input id="v-date" type="date"></div>
+      <div><label for="v-barangay">Barangay</label><select id="v-barangay"></select></div>
+      <div><label for="v-purok">Purok</label><select id="v-purok"></select></div>
+      <div><label for="v-type">Violation</label>
+        <select id="v-type"><option>Mixed waste</option><option>Unsegregated biodegradable</option><option>Residual in recyclable bin</option>
+          <option>Improper container</option><option>Burning of waste</option><option>Illegal dumping</option></select></div>
+      <div><label for="v-desc">Notes</label><input id="v-desc" maxlength="200" placeholder="Optional"></div>
+    </div>
+    <button id="v-save">Save violation</button>
+    <div class="msg" id="v-msg" role="status"></div>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>{{ "Violations in my puroks" if session.get("role") == "collector" else "All violations" }} <span class="sub" id="count"></span></h2>
+    <div class="toolbar">
+      <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
+      <div><label for="f-status">Status</label>
+        <select id="f-status"><option value="">All</option><option value="open">Open</option><option value="resolved">Resolved</option></select></div>
+    </div>
+    <div class="scroll tall"><table id="t-v">
+      <thead><tr><th>Date</th><th>Barangay</th><th>Purok</th><th>Violation</th><th>Notes</th><th>Status</th><th class="actcol nosort">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="msg" id="t-msg" role="status"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2>Edit violation</h2>
+  <label for="ev-date">Date</label><input id="ev-date" type="date">
+  <label for="ev-barangay">Barangay</label><select id="ev-barangay"></select>
+  <label for="ev-purok">Purok</label><select id="ev-purok"></select>
+  <label for="ev-type">Violation</label><input id="ev-type">
+  <label for="ev-desc">Notes</label><input id="ev-desc">
+  <label class="chk"><input id="ev-resolved" type="checkbox"> Resolved</label>
+  <div class="msg err" id="ev-msg"></div>
+  <div class="row"><button class="primary" id="ev-save">Save changes</button><button id="ev-cancel">Cancel</button></div>
+</dialog>
+
+<script>
+const OFFICER = "{{ session.get('role') }}" === "officer";
+let ALL = [];
+const actions = (id) => OFFICER ? `<td class="actcol"><button class="small" data-edit="${id}">Edit</button><button class="small danger" data-del="${id}">Delete</button></td>` : "";
+
+function draw() {
+  const b = $("f-barangay").value, s = $("f-status").value;
+  const shown = ALL.filter((v) => (!b || v.barangay === b) && (!s || (s === "open" ? !v.resolved : !!v.resolved)));
+  $("rows").innerHTML = shown.length ? shown.map((v) =>
+    `<tr><td>${esc(v.recorded_on)}</td><td>${esc(v.barangay)}</td><td>${esc(v.purok)}</td><td>${esc(v.violation_type)}</td><td>${esc(v.description || "")}</td>
+     <td><span class="pill ${v.resolved ? "ok" : "bad"}">${v.resolved ? "resolved" : "open"}</span></td>${actions(v.id)}</tr>`).join("")
+    : '<tr><td colspan="7">No violations match.</td></tr>';
+  $("count").textContent = `(${shown.length} of ${ALL.length})`;
+}
+async function load() { ALL = await getJSON("/api/violations"); draw(); }
+["f-barangay", "f-status"].forEach((id) => $(id).addEventListener("change", draw));
+
+if ($("v-save")) $("v-save").addEventListener("click", async () => {
+  const r = await sendJSON("/api/violations", { recorded_on: $("v-date").value, barangay: $("v-barangay").value, purok: $("v-purok").value,
+    violation_type: $("v-type").value, description: $("v-desc").value });
+  report($("v-msg"), r, "Violation saved. It is now in the list below.");
+  if (r.ok) { $("v-desc").value = ""; load(); }
+});
+
+document.addEventListener("click", async (ev) => {
+  const d = ev.target.dataset;
+  if (d.edit) {
+    const v = ALL.find((x) => x.id === Number(d.edit));
+    $("ev-date").value = v.recorded_on; linkAreaSelects("ev-barangay", "ev-purok", v.barangay, v.purok); $("ev-type").value = v.violation_type;
+    $("ev-desc").value = v.description || ""; $("ev-resolved").checked = !!v.resolved; $("ev-msg").textContent = "";
+    $("dlg").dataset.id = v.id; $("dlg").showModal();
+  } else if (d.del) {
+    if (!confirm("Delete this violation? This cannot be undone.")) return;
+    const res = await sendMethod("DELETE", "/api/violations/" + d.del);
+    report($("t-msg"), res, "Violation deleted."); if (res.ok) load();
+  }
+});
+$("ev-cancel").onclick = () => $("dlg").close();
+$("ev-save").onclick = async () => {
+  const res = await sendMethod("PUT", "/api/violations/" + $("dlg").dataset.id, { recorded_on: $("ev-date").value, barangay: $("ev-barangay").value,
+    purok: $("ev-purok").value, violation_type: $("ev-type").value, description: $("ev-desc").value, resolved: $("ev-resolved").checked });
+  if (!res.ok) { $("ev-msg").textContent = res.data.error; return; }
+  $("dlg").close(); report($("t-msg"), res, "Violation updated."); load();
+};
+
+(async () => {
+  await loadAreas({{ 'true' if session.get('role') == 'collector' else 'false' }});
+  fillBarangays("f-barangay", true);
+  if ($("v-date")) { $("v-date").value = todayISO(); linkAreaSelects("v-barangay", "v-purok"); }
+  await load();
+  enableSort($("t-v"));
+})();
+</script>
+</body>
+</html>

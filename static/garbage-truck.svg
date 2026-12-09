@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" width="64" height="40">
+  <!-- compactor body (back) -->
+  <path d="M2 8 Q2 4 6 4 H38 V30 H2 Z" fill="#16994a" stroke="#0d5f2b" stroke-width="2"/>
+  <!-- rear hopper -->
+  <path d="M2 18 H8 V30 H2 Z" fill="#0f7a35"/>
+  <!-- ribs on the body -->
+  <path d="M14 8 V26 M22 8 V26 M30 8 V26" stroke="#0d5f2b" stroke-width="1.5" opacity=".6"/>
+  <!-- recycling arrows mark -->
+  <circle cx="22" cy="17" r="6" fill="#ffffff"/>
+  <path d="M19 19 l3 -6 l3 6 z" fill="none" stroke="#16994a" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- cab -->
+  <path d="M38 12 H50 L58 20 V30 H38 Z" fill="#f4f4f0" stroke="#0d5f2b" stroke-width="2"/>
+  <path d="M42 15 H49 L54 20 H42 Z" fill="#9cd3f5" stroke="#0d5f2b" stroke-width="1.2"/>
+  <!-- bumper and light -->
+  <rect x="56" y="26" width="5" height="4" rx="1" fill="#0d5f2b"/>
+  <circle cx="57" cy="23" r="1.4" fill="#f2c230"/>
+  <!-- wheels -->
+  <circle cx="13" cy="32" r="5.5" fill="#26302a"/><circle cx="13" cy="32" r="2.2" fill="#cfd6d1"/>
+  <circle cx="48" cy="32" r="5.5" fill="#26302a"/><circle cx="48" cy="32" r="2.2" fill="#cfd6d1"/>
+</svg>

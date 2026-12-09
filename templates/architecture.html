@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Architecture - Barangay Waste Log</title>
+  <title>Architecture - {{ app_name }}</title>
   <style>
     :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc;
             --live:#2f8f4e; --sim:#b7791f; --plan:#5a6fb0; --off:#7a7f7c; }
@@ -48,7 +48,7 @@
 {% include "_nav.html" %}
 <main>
   <h1>System architecture</h1>
-  <p class="sub">Barangay Waste Log (CS-11) is a Flask web app with a REST API, a SQLite database and a five-stage data pipeline. It runs on Render at <a href="https://barangay-waste-log.onrender.com">barangay-waste-log.onrender.com</a>. This page shows its layers and which parts really exist today.</p>
+  <p class="sub">{{ app_name }} (CS-11) is a Flask web app with a REST API, a SQLite database and a five-stage data pipeline. It runs on Render at <a href="https://barangay-waste-log.onrender.com">barangay-waste-log.onrender.com</a>. This page shows its layers and which parts really exist today.</p>
 
   <section class="card" aria-label="Status legend">
     <h2>Status and colour legend</h2>
@@ -81,8 +81,8 @@
     <div class="link">HTML, CSS and JavaScript files</div>
     <div class="layer"><b>3. Frontend</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, routes, monthly report, pipeline, accounts. The menu changes with the role.<span class="d">Flask templates + app.css, light theme</span></div>
-        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, inline SVG charts, weather fallback.<span class="d">Plain JavaScript, fetch()</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, collections, violations, routes with a map, report, contacts, barangays, pipeline, accounts. The menu changes with the role.<span class="d">Flask templates + app.css, light theme</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, table sorting, inline SVG charts, weather fallback, Leaflet route map.<span class="d">Plain JavaScript, fetch()</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Pipeline diagram</b>Mermaid, served from the app itself (no internet needed).<span class="d">static/vendor/mermaid.min.js</span></div>
       </div>
     </div>
@@ -99,14 +99,15 @@
     <div class="layer"><b>5. Data</b>
       <div class="boxes">
         <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Users, barangays, puroks, routes, collections, violations, pipeline runs and rejects.<span class="d">waste.db, built from schema.sql</span></div>
-        <div class="box sim"><span class="tag sim">SIMULATED</span><b>Sample data</b>60 accounts, 32 puroks, 32 routes, 541 collections and 60 violations. All figures are made up.<span class="d">python -m scripts.seed</span></div>
+        <div class="box sim"><span class="tag sim">SIMULATED</span><b>Sample data</b>60 accounts, 32 puroks, 32 routes, 1,113 collections (October and November) and 90 violations. All figures are made up.<span class="d">python -m scripts.seed</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>CSV files</b>Sample input for the pipeline, including rows with deliberate mistakes.<span class="d">data/raw/</span></div>
       </div>
     </div>
-    <div class="link">HTTPS GET /v1/forecast (server side, browser as fallback)</div>
+    <div class="link">HTTPS GET: weather (server side, browser as fallback); map tiles and road routing (browser)</div>
     <div class="layer"><b>6. External APIs</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo</b>7-day forecast for Lingayen. Rainy days are flagged for pickup planning. Free, no key.<span class="d">api.open-meteo.com</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo</b>7-day forecast for Lingayen on the collector's home page. Rainy days are flagged. Free, no key.<span class="d">api.open-meteo.com</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>OpenStreetMap and OSRM</b>Map tiles and the road path of the sample route line on the Routes page. Free, no key.<span class="d">tile.openstreetmap.org, router.project-osrm.org</span></div>
         <div class="box plan"><span class="tag plan">PLANNED</span><b>SMS to collectors</b>Route reminders. Not part of this case study.<span class="d">No provider chosen</span></div>
       </div>
     </div>

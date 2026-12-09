@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
     full_name TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('officer', 'collector', 'enro')),
     password_hash TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    area TEXT NOT NULL DEFAULT '',      -- collectors: the barangays they cover, comma-separated
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -74,4 +76,14 @@ CREATE TABLE IF NOT EXISTS pipeline_rejects (
     stage TEXT NOT NULL,
     row_no INTEGER,
     reason TEXT NOT NULL
+);
+
+-- A collector taps "Mark as done" when he finishes a route; one row per route per day.
+CREATE TABLE IF NOT EXISTS route_done (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    route_id INTEGER NOT NULL REFERENCES routes(id),
+    done_on TEXT NOT NULL,
+    done_at TEXT NOT NULL,
+    done_by INTEGER REFERENCES users(id),
+    UNIQUE (route_id, done_on)
 );

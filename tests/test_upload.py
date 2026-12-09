@@ -24,7 +24,7 @@ class TestUpload(unittest.TestCase):
         for role in ("officer", "collector", "enro"):
             add_user(db, role, role.title(), role, "pw-" + role)
         self.client = self.app.test_client()
-        self.login("collector")
+        self.login("officer")
 
     def login(self, role):
         self.client.post("/api/login", json={"username": role, "password": "pw-" + role})
@@ -101,6 +101,10 @@ class TestUpload(unittest.TestCase):
     def test_permissions(self):
         anon = self.app.test_client()
         self.assertEqual(upload(anon, HEADER).status_code, 401)
+        self.client.post("/api/logout")
+        self.login("collector")                                   # collectors log on their own puroks only
+        self.assertEqual(upload(self.client, HEADER + GOOD_ROW).status_code, 403)
+        self.assertEqual(self.client.get("/pipeline").status_code, 302)
         self.client.post("/api/logout")
         self.login("enro")
         self.assertEqual(upload(self.client, HEADER + GOOD_ROW).status_code, 403)

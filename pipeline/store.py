@@ -40,11 +40,11 @@ class StoreStage(PipelineStage):
                     if exists:
                         rejected.append({"row": row.get("_row"), "reason": "already stored"})
                         continue
-                    conn.execute(
+                    cur = conn.execute(
                         "INSERT INTO collections (collected_on, purok_id, waste_type, weight_kg) "
                         "VALUES (?, ?, ?, ?)",
                         (row["date"], purok_id, row["waste_type"], row["weight_kg"]))
-                    kept.append(row)
+                    kept.append({**row, "id": cur.lastrowid})
                 conn.commit()
         except sqlite3.Error as exc:
             raise DataSourceError(f"Database error: {exc}") from exc
