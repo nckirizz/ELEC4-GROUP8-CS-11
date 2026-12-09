@@ -4,6 +4,7 @@ import re
 import sqlite3
 import uuid
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 
 from werkzeug.utils import secure_filename
 from flask import Blueprint, current_app, jsonify, request, session
@@ -16,7 +17,7 @@ from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessS
 from pipeline.store import StoreStage
 from services import weather
 from pipeline.run import run_pipeline
-from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date
+from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date, today_in_lingayen
 
 api = Blueprint("api", __name__, url_prefix="/api")
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -30,6 +31,11 @@ def _db():
 def _name(value):
     """Tidy a typed name: single spaces, Title Case (matches what the Clean stage does)."""
     return " ".join(str(value).split()).title()
+
+
+def _purok_name(value):
+    """Tidy a purok name: "purok1" or "PUROK   1" both become "Purok 1"."""
+    return re.sub(r"^Purok\s*(\d+)", r"Purok \1", _name(value))
 
 
 def _purok_id(conn, barangay, purok):
@@ -85,7 +91,10 @@ def logout():
 @api.get("/me")
 @login_required
 def me():
-    return jsonify({"id": session["user_id"], "name": session["name"], "role": session["role"]}), 200
+    with closing(_db()) as conn:
+        row = conn.execute("SELECT area FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    return jsonify({"id": session["user_id"], "name": session["name"], "role": session["role"],
+                    "area": _area_list(row["area"] if row else "")}), 200
 
 
 @api.get("/barangays")
@@ -110,6 +119,9 @@ def list_puroks():
     sql += " ORDER BY b.name, LENGTH(p.name), p.name"
     with closing(_db()) as conn:
         rows = conn.execute(sql, params).fetchall()
+        allowed = _my_purok_ids(conn) if request.args.get("mine") == "1" else None
+    if allowed is not None:                            # ?mine=1: only the puroks a collector may log for
+        rows = [r for r in rows if r["id"] in allowed]
     return jsonify([dict(r) for r in rows]), 200
 
 
@@ -120,7 +132,7 @@ def add_purok():
     if data is None:
         return _error("body must be a JSON object", 400)
     barangay = " ".join(str(data.get("barangay", "")).split()).title()
-    name = " ".join(str(data.get("name", "")).split()).title()
+    name = _purok_name(data.get("name", ""))
     if not barangay or not 1 <= len(name) <= 40:
         return _error("barangay and a purok name of 1 to 40 characters are required", 400)
     with closing(_db()) as conn:
@@ -135,6 +147,26 @@ def add_purok():
     return jsonify({"id": cur.lastrowid, "barangay": barangay, "name": name}), 201
 
 
+@api.delete("/puroks/<int:purok_id>")
+@roles_required("officer")
+def delete_purok(purok_id):
+    """Delete a purok that has no collections or violations (records are never thrown away).
+    Its routes are removed with it, since a route cannot exist without its purok."""
+    with closing(_db()) as conn:
+        if not conn.execute("SELECT 1 FROM puroks WHERE id = ?", (purok_id,)).fetchone():
+            return _error("purok not found", 404)
+        used = {table: conn.execute(f"SELECT COUNT(*) FROM {table} WHERE purok_id = ?", (purok_id,)).fetchone()[0]
+                for table in ("collections", "violations")}         # fixed table names, no user input
+        if used["collections"] or used["violations"]:
+            return _error(f"this purok has {used['collections']} collection(s) and {used['violations']} violation(s); "
+                          "it cannot be deleted, but you can rename it", 409)
+        conn.execute("DELETE FROM route_done WHERE route_id IN (SELECT id FROM routes WHERE purok_id = ?)", (purok_id,))
+        routes = conn.execute("DELETE FROM routes WHERE purok_id = ?", (purok_id,)).rowcount
+        conn.execute("DELETE FROM puroks WHERE id = ?", (purok_id,))
+        conn.commit()
+    return jsonify({"deleted": purok_id, "routes_removed": routes}), 200
+
+
 @api.put("/puroks/<int:purok_id>")
 @roles_required("officer")
 def rename_purok(purok_id):
@@ -142,7 +174,7 @@ def rename_purok(purok_id):
     data = _json_body()
     if data is None:
         return _error("body must be a JSON object", 400)
-    name = _name(data.get("name", ""))
+    name = _purok_name(data.get("name", ""))
     if not 1 <= len(name) <= 40:
         return _error("a purok name of 1 to 40 characters is required", 400)
     with closing(_db()) as conn:
@@ -165,8 +197,11 @@ def list_collections():
         limit = int(request.args.get("limit", 100))
     except ValueError:
         return _error("limit must be a whole number", 400)
-    if not 1 <= limit <= 500:
-        return _error("limit must be between 1 and 500", 400)
+    if not 1 <= limit <= 2000:
+        return _error("limit must be between 1 and 2000", 400)
+    month = request.args.get("month")
+    if month is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        return _error("month must look like 2026-11", 400)
 
     waste_type = request.args.get("waste_type")
     if waste_type is not None and waste_type not in WASTE_TYPES:
@@ -185,6 +220,14 @@ def list_collections():
     if waste_type:
         sql += " AND c.waste_type = ?"
         params.append(waste_type)
+    if month:
+        sql += " AND substr(c.collected_on, 1, 7) = ?"
+        params.append(month)
+    with closing(_db()) as conn:
+        allowed = _my_purok_ids(conn)                  # a collector sees his own puroks only
+    if allowed is not None:
+        sql += " AND c.purok_id IN (%s)" % (",".join("?" * len(allowed)) or "NULL")
+        params.extend(sorted(allowed))
     sql += " ORDER BY c.collected_on DESC, c.id DESC LIMIT ?"
     params.append(limit)
 
@@ -193,12 +236,43 @@ def list_collections():
     return jsonify([dict(r) for r in rows]), 200
 
 
+def _my_purok_ids(conn):
+    """Which puroks a collector may log for and see: the puroks on his own routes. A collector with
+    no routes yet falls back to the puroks of his area, and one with no area is not limited.
+    Officers and the ENRO are never limited. Returns a set of purok ids, or None for "no limit"."""
+    if session.get("role") != "collector":
+        return None
+    ids = {r[0] for r in conn.execute("SELECT purok_id FROM routes WHERE collector_id = ?", (session["user_id"],))}
+    if ids:
+        return ids
+    row = conn.execute("SELECT area FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    area = _area_list(row["area"] if row else "")
+    if not area:
+        return None
+    marks = ",".join("?" * len(area))
+    return {r[0] for r in conn.execute(
+        f"SELECT p.id FROM puroks p JOIN barangays b ON b.id = p.barangay_id WHERE b.name IN ({marks})", area)}
+
+
+def _not_my_purok(barangay, purok):
+    """Error message when a collector logs for a purok outside his routes, otherwise None."""
+    with closing(_db()) as conn:
+        allowed = _my_purok_ids(conn)
+        found = _purok_id(conn, _name(barangay), _purok_name(purok))
+    if allowed is None or found is None or found in allowed:    # an unknown purok gets its own 400 later
+        return None
+    return "you can only log records for the puroks on your own routes"
+
+
 @api.post("/collections")
 @roles_required("collector", "officer")
 def add_collection():
     data = _json_body()
     if data is None:
         return _error("body must be a JSON object", 400)
+    error = _not_my_purok(data.get("barangay", ""), data.get("purok", ""))
+    if error:
+        return _error(error, 403)
 
     row = {key: str(data.get(key, "")).strip()
            for key in ("date", "barangay", "purok", "waste_type", "weight_kg", "collector")}
@@ -216,6 +290,9 @@ def add_collection():
         return _error("a record for that date, purok and waste type already exists", 409)
 
     record = {k: v for k, v in stored[0].items() if k != "_row"}
+    with closing(_db()) as conn:                       # remember who logged it
+        conn.execute("UPDATE collections SET collector_id = ? WHERE id = ?", (session["user_id"], record["id"]))
+        conn.commit()
     return jsonify(record), 201
 
 
@@ -223,12 +300,15 @@ def add_collection():
 @login_required
 def list_violations():
     with closing(_db()) as conn:
-        rows = conn.execute(
-            "SELECT v.id, v.recorded_on, b.name AS barangay, p.name AS purok, v.violation_type, "
-            "v.description, v.resolved "
-            "FROM violations v JOIN puroks p ON p.id = v.purok_id "
-            "JOIN barangays b ON b.id = p.barangay_id "
-            "ORDER BY v.recorded_on DESC, v.id DESC LIMIT 200").fetchall()
+        allowed = _my_purok_ids(conn)                  # a collector sees his own puroks only
+        sql = ("SELECT v.id, v.recorded_on, b.name AS barangay, p.name AS purok, v.violation_type, "
+               "v.description, v.resolved FROM violations v JOIN puroks p ON p.id = v.purok_id "
+               "JOIN barangays b ON b.id = p.barangay_id ")
+        params = []
+        if allowed is not None:
+            sql += "WHERE v.purok_id IN (%s) " % (",".join("?" * len(allowed)) or "NULL")
+            params = sorted(allowed)
+        rows = conn.execute(sql + "ORDER BY v.recorded_on DESC, v.id DESC LIMIT 1000", params).fetchall()
     return jsonify([dict(r) for r in rows]), 200
 
 
@@ -238,9 +318,12 @@ def add_violation():
     data = _json_body()
     if data is None:
         return _error("body must be a JSON object", 400)
+    error = _not_my_purok(data.get("barangay", ""), data.get("purok", ""))
+    if error:
+        return _error(error, 403)
 
     barangay = _name(data.get("barangay", ""))
-    purok = _name(data.get("purok", ""))
+    purok = _purok_name(data.get("purok", ""))
     kind = str(data.get("violation_type", "")).strip()
     description = str(data.get("description", "")).strip()
     recorded_on = str(data.get("recorded_on", "")).strip()
@@ -250,17 +333,20 @@ def add_violation():
     if len(kind) > 60 or len(description) > 200:
         return _error("violation_type max 60 characters, description max 200", 400)
     try:
-        recorded_on = parse_date(recorded_on).isoformat()
+        when = parse_date(recorded_on)
     except ValueError:
         return _error("recorded_on is not a valid date", 400)
+    if when > today_in_lingayen():
+        return _error("recorded_on is in the future", 400)
+    recorded_on = when.isoformat()
 
     with closing(_db()) as conn:
         found = _purok_id(conn, barangay, purok)
         if found is None:
             return _error("unknown barangay or purok", 400)
         cur = conn.execute(
-            "INSERT INTO violations (recorded_on, purok_id, violation_type, description) "
-            "VALUES (?, ?, ?, ?)", (recorded_on, found, kind, description))
+            "INSERT INTO violations (recorded_on, purok_id, violation_type, description, recorded_by) "
+            "VALUES (?, ?, ?, ?, ?)", (recorded_on, found, kind, description, session["user_id"]))
         conn.commit()
         new_id = cur.lastrowid
     return jsonify({"id": new_id, "recorded_on": recorded_on, "barangay": barangay, "purok": purok,
@@ -326,7 +412,7 @@ def delete_collection(collection_id):
 def _violation_fields(data):
     """Validate a violation body. Returns (fields, error)."""
     barangay = _name(data.get("barangay", ""))
-    purok = _name(data.get("purok", ""))
+    purok = _purok_name(data.get("purok", ""))
     kind = str(data.get("violation_type", "")).strip()
     description = str(data.get("description", "")).strip()
     recorded_on = str(data.get("recorded_on", "")).strip()
@@ -335,9 +421,12 @@ def _violation_fields(data):
     if len(kind) > 60 or len(description) > 200:
         return None, "violation_type max 60 characters, description max 200"
     try:
-        recorded_on = parse_date(recorded_on).isoformat()
+        when = parse_date(recorded_on)
     except ValueError:
         return None, "recorded_on is not a valid date"
+    if when > today_in_lingayen():
+        return None, "recorded_on is in the future"
+    recorded_on = when.isoformat()
     resolved = data.get("resolved", 0)
     if resolved not in (0, 1, True, False):
         return None, "resolved must be true or false"
@@ -381,6 +470,38 @@ def delete_violation(violation_id):
 
 # ---- user accounts (officer only) --------------------------------------------------------
 
+PHONE_RE = re.compile(r"09\d{9}")
+
+
+def _clean_phone(value):
+    """Return (phone, error). Empty is allowed; otherwise a Philippine mobile number 09XX XXX XXXX."""
+    digits = re.sub(r"[\s-]", "", str(value or ""))
+    if not digits:
+        return "", None
+    if not PHONE_RE.fullmatch(digits):
+        return None, "phone must be a Philippine mobile number like 0917 123 4567"
+    return f"{digits[:4]} {digits[4:7]} {digits[7:]}", None
+
+
+def _area_list(text):
+    """Stored "Maniboc,Pangapisan North" -> ["Maniboc", "Pangapisan North"]."""
+    return [name for name in (text or "").split(",") if name]
+
+
+def _check_area(conn, fields):
+    """A collector's area must be real barangays of Lingayen. Other roles have no area.
+    Returns (stored text, error)."""
+    if fields["role"] != "collector":
+        return "", None
+    names = []
+    for name in fields["area"]:
+        if not conn.execute("SELECT 1 FROM barangays WHERE name = ?", (name,)).fetchone():
+            return None, "unknown barangay in area: " + name
+        if name not in names:
+            names.append(name)
+    return ",".join(names), None
+
+
 def _user_fields(data, creating):
     """Validate a user body. Returns (fields, error). The password is optional when editing."""
     username = str(data.get("username", "")).strip().lower()
@@ -396,7 +517,17 @@ def _user_fields(data, creating):
     if creating or password:
         if not isinstance(password, str) or not 8 <= len(password) <= 72:
             return None, "password must be 8 to 72 characters"
-    return {"username": username, "full_name": full_name, "role": role, "password": password}, None
+    phone, error = _clean_phone(data.get("phone"))
+    if error:
+        return None, error
+    area = data.get("area", [])
+    if isinstance(area, str):
+        area = area.split(",")
+    if not isinstance(area, list):
+        return None, "area must be a list of barangay names"
+    area = [_name(x) for x in area if str(x).strip()]
+    return {"username": username, "full_name": full_name, "role": role, "password": password,
+            "phone": phone, "area": area}, None
 
 
 def _officer_count(conn, excluding=None):
@@ -411,9 +542,9 @@ def _officer_count(conn, excluding=None):
 @roles_required("officer")
 def list_users():
     with closing(_db()) as conn:
-        rows = conn.execute("SELECT id, username, full_name, role, created_at FROM users "
+        rows = conn.execute("SELECT id, username, full_name, role, phone, area, created_at FROM users "
                             "ORDER BY role, username").fetchall()
-    return jsonify([dict(r) for r in rows]), 200
+    return jsonify([{**dict(r), "area": _area_list(r["area"])} for r in rows]), 200
 
 
 @api.post("/users")
@@ -428,13 +559,17 @@ def create_user():
     with closing(_db()) as conn:
         if conn.execute("SELECT 1 FROM users WHERE username = ?", (fields["username"],)).fetchone():
             return _error("that username is already taken", 409)
-        cur = conn.execute("INSERT INTO users (username, full_name, role, password_hash) "
-                           "VALUES (?, ?, ?, ?)",
+        area, error = _check_area(conn, fields)
+        if error:
+            return _error(error, 400)
+        cur = conn.execute("INSERT INTO users (username, full_name, role, password_hash, phone, area) "
+                           "VALUES (?, ?, ?, ?, ?, ?)",
                            (fields["username"], fields["full_name"], fields["role"],
-                            hash_password(fields["password"])))
+                            hash_password(fields["password"]), fields["phone"], area))
         conn.commit()
     return jsonify({"id": cur.lastrowid, "username": fields["username"],
-                    "full_name": fields["full_name"], "role": fields["role"]}), 201
+                    "full_name": fields["full_name"], "role": fields["role"], "phone": fields["phone"],
+                    "area": _area_list(area)}), 201
 
 
 @api.put("/users/<int:user_id>")
@@ -452,14 +587,29 @@ def update_user(user_id):
             return _error("user not found", 404)
         if user["role"] == "officer" and fields["role"] != "officer" and _officer_count(conn, user_id) == 0:
             return _error("there must be at least one officer", 409)
-        conn.execute("UPDATE users SET full_name = ?, role = ? WHERE id = ?",
-                     (fields["full_name"], fields["role"], user_id))
+        area, error = _check_area(conn, fields)
+        if error:
+            return _error(error, 400)
+        conn.execute("UPDATE users SET full_name = ?, role = ?, phone = ?, area = ? WHERE id = ?",
+                     (fields["full_name"], fields["role"], fields["phone"], area, user_id))
         if fields["password"]:
             conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                          (hash_password(fields["password"]), user_id))
         conn.commit()
     return jsonify({"id": user_id, "username": user["username"],
-                    "full_name": fields["full_name"], "role": fields["role"]}), 200
+                    "full_name": fields["full_name"], "role": fields["role"], "phone": fields["phone"],
+                    "area": _area_list(area)}), 200
+
+
+@api.get("/contacts")
+@login_required
+def list_contacts():
+    """Who to call: name, role and phone of every account. No usernames or passwords."""
+    with closing(_db()) as conn:
+        rows = conn.execute("SELECT full_name AS name, role, phone, area FROM users "
+                            "ORDER BY CASE role WHEN 'officer' THEN 0 WHEN 'collector' THEN 1 ELSE 2 END, "
+                            "full_name").fetchall()
+    return jsonify([{**dict(r), "area": _area_list(r["area"])} for r in rows]), 200
 
 
 @api.delete("/users/<int:user_id>")
@@ -476,6 +626,7 @@ def delete_user(user_id):
         conn.execute("UPDATE collections SET collector_id = NULL WHERE collector_id = ?", (user_id,))
         conn.execute("UPDATE routes SET collector_id = NULL WHERE collector_id = ?", (user_id,))
         conn.execute("UPDATE violations SET recorded_by = NULL WHERE recorded_by = ?", (user_id,))
+        conn.execute("UPDATE route_done SET done_by = NULL WHERE done_by = ?", (user_id,))   # keep the history
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         conn.commit()
     return jsonify({"deleted": user_id}), 200
@@ -485,7 +636,7 @@ def delete_user(user_id):
 
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 ROUTE_SQL = ("SELECT r.id, r.name, b.name AS barangay, p.name AS purok, r.collection_day AS day, "
-             "r.collection_time AS time, r.stops, r.collector_id, u.full_name AS collector FROM routes r "
+             "r.collection_time AS time, r.stops, r.collector_id, u.full_name AS collector, u.phone AS collector_phone FROM routes r "
              "JOIN puroks p ON p.id = r.purok_id JOIN barangays b ON b.id = p.barangay_id "
              "LEFT JOIN users u ON u.id = r.collector_id")
 
@@ -523,10 +674,23 @@ def _check_route_refs(conn, fields):
     if purok_id is None:
         return None, "unknown barangay or purok"
     if fields["collector_id"] is not None:
-        who = conn.execute("SELECT role FROM users WHERE id = ?", (fields["collector_id"],)).fetchone()
+        who = conn.execute("SELECT role, full_name, area FROM users WHERE id = ?", (fields["collector_id"],)).fetchone()
         if not who or who["role"] != "collector":
             return None, "collector_id must be the id of a collector account"
+        area = _area_list(who["area"])
+        if area and fields["barangay"] not in area:          # an empty area means "any barangay"
+            return None, f"{who['full_name']} only covers {', '.join(area)}; choose a collector for {fields['barangay']}"
     return purok_id, None
+
+
+# Lingayen time (UTC+8, no daylight saving). A fixed offset needs no time-zone database on Windows.
+MANILA = timezone(timedelta(hours=8))
+
+
+def _today_manila():
+    """Today's date and the time now in Lingayen, e.g. ("2026-12-10", "07:45")."""
+    now = datetime.now(MANILA)
+    return now.date().isoformat(), now.strftime("%H:%M")
 
 
 @api.get("/routes")
@@ -540,9 +704,81 @@ def list_routes():
         sql += " AND r.collector_id = ?"
         params.append(session["user_id"])
     sql += " ORDER BY b.name, LENGTH(p.name), p.name, r.id"
+    today, _ = _today_manila()
     with closing(_db()) as conn:
         rows = conn.execute(sql, params).fetchall()
-    return jsonify([dict(r) for r in rows]), 200
+        done = {r["route_id"]: r["done_at"] for r in conn.execute(
+            "SELECT route_id, done_at FROM route_done WHERE done_on = ?", (today,))}
+    # done_today: the time the collector marked the route finished today, or null
+    return jsonify([{**dict(r), "done_today": done.get(r["id"])} for r in rows]), 200
+
+
+@api.post("/routes/<int:route_id>/done")
+@roles_required("collector", "officer")
+def mark_route_done(route_id):
+    """The collector finishes today's route: the kilograms he enters per waste type are saved as
+    collections (through the same Validate, Clean and Store stages as the form), then the route is
+    marked done. Body: {"weights": {"biodegradable": 120, "recyclable": 40, ...}}; empty or 0 is skipped."""
+    data = _json_body() or {}
+    weights = data.get("weights") or {}
+    if not isinstance(weights, dict) or any(k not in WASTE_TYPES for k in weights):
+        return _error("weights must map waste types to kilograms", 400)
+    today, now = _today_manila()
+    with closing(_db()) as conn:
+        route = conn.execute(
+            "SELECT r.collector_id, b.name AS barangay, p.name AS purok FROM routes r "
+            "JOIN puroks p ON p.id = r.purok_id JOIN barangays b ON b.id = p.barangay_id WHERE r.id = ?",
+            (route_id,)).fetchone()
+        if not route:
+            return _error("route not found", 404)
+        if session["role"] == "collector" and route["collector_id"] != session["user_id"]:
+            return _error("you can only finish your own routes", 403)
+        if conn.execute("SELECT 1 FROM route_done WHERE route_id = ? AND done_on = ?", (route_id, today)).fetchone():
+            return _error("this route is already marked done today", 409)
+
+    rows = [{"date": today, "barangay": route["barangay"], "purok": route["purok"], "waste_type": kind,
+             "weight_kg": str(kg).strip(), "collector": "", "_row": kind}
+            for kind, kg in weights.items() if str(kg).strip() not in ("", "0", "0.0")]
+    if rows:                                       # check every weight before saving any of them
+        _, rejected = ValidateStage().process(rows)
+        if rejected:
+            return _error(f"{rejected[0]['row']}: {rejected[0]['reason']}", 400)
+    cleaned, _ = CleanStage().process(rows)
+    stored, skipped = StoreStage(current_app.config["DATABASE_PATH"]).process(cleaned)
+
+    with closing(_db()) as conn:
+        for rec in stored:                         # remember who collected it and on which route
+            conn.execute("UPDATE collections SET collector_id = ?, route_id = ? WHERE id = ?",
+                         (session["user_id"], route_id, rec["id"]))
+        conn.execute("INSERT INTO route_done (route_id, done_on, done_at, done_by) VALUES (?, ?, ?, ?)",
+                     (route_id, today, now, session["user_id"]))
+        conn.commit()
+    return jsonify({"route_id": route_id, "done_on": today, "done_at": now,
+                    "saved": [{"waste_type": r["waste_type"], "weight_kg": r["weight_kg"]} for r in stored],
+                    "already_logged": [r["row"] for r in skipped]}), 201
+
+
+@api.delete("/routes/<int:route_id>/done")
+@roles_required("collector", "officer")
+def undo_route_done(route_id):
+    """Undo a mistaken tap (today only). The collections saved with that tap (this route, today,
+    logged by the same person) are removed too; collections typed in on the Collections page stay."""
+    today, _ = _today_manila()
+    with closing(_db()) as conn:
+        route = conn.execute("SELECT collector_id FROM routes WHERE id = ?", (route_id,)).fetchone()
+        if not route:
+            return _error("route not found", 404)
+        if session["role"] == "collector" and route["collector_id"] != session["user_id"]:
+            return _error("you can only change your own routes", 403)
+        done = conn.execute("SELECT done_by FROM route_done WHERE route_id = ? AND done_on = ?",
+                            (route_id, today)).fetchone()
+        if not done:
+            return _error("this route is not marked done today", 404)
+        removed = conn.execute("DELETE FROM collections WHERE route_id = ? AND collected_on = ? AND collector_id = ?",
+                               (route_id, today, done["done_by"])).rowcount
+        conn.execute("DELETE FROM route_done WHERE route_id = ? AND done_on = ?", (route_id, today))
+        conn.commit()
+    return jsonify({"route_id": route_id, "done_today": None, "collections_removed": removed}), 200
 
 
 @api.post("/routes")
@@ -596,6 +832,7 @@ def update_route(route_id):
 def delete_route(route_id):
     with closing(_db()) as conn:
         conn.execute("UPDATE collections SET route_id = NULL WHERE route_id = ?", (route_id,))
+        conn.execute("DELETE FROM route_done WHERE route_id = ?", (route_id,))
         cur = conn.execute("DELETE FROM routes WHERE id = ?", (route_id,))
         conn.commit()
     if cur.rowcount == 0:
@@ -613,15 +850,20 @@ def weather_forecast():
 @api.get("/summary")
 @login_required
 def summary():
+    # optional ?month=2026-11 limits collections and violations to that month
+    month = request.args.get("month") or ""
+    if month and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        return _error("month must look like 2026-11", 400)
     with closing(_db()) as conn:
         rows = [dict(r) for r in conn.execute(
             "SELECT b.name AS barangay, p.name AS purok, c.waste_type, c.weight_kg "
             "FROM collections c JOIN puroks p ON p.id = c.purok_id "
-            "JOIN barangays b ON b.id = p.barangay_id").fetchall()]
+            "JOIN barangays b ON b.id = p.barangay_id WHERE ? = '' OR substr(c.collected_on, 1, 7) = ?",
+            (month, month)).fetchall()]
         counts = {(r["barangay"], r["purok"]): r["n"] for r in conn.execute(
             "SELECT b.name AS barangay, p.name AS purok, COUNT(v.id) AS n FROM violations v "
             "JOIN puroks p ON p.id = v.purok_id JOIN barangays b ON b.id = p.barangay_id "
-            "GROUP BY b.name, p.name").fetchall()}
+            "WHERE ? = '' OR substr(v.recorded_on, 1, 7) = ? GROUP BY b.name, p.name", (month, month)).fetchall()}
     summaries, _ = ProcessStage().process(rows)
     for item in summaries:
         item["violations"] = counts.get((item["barangay"], item["purok"]), 0)
@@ -666,7 +908,7 @@ def run_rejects(run_id):
 
 
 @api.post("/pipeline/upload")
-@roles_required("collector", "officer")
+@roles_required("officer")                 # a CSV can hold any purok, so only officers may upload
 def upload_csv():
     file = request.files.get("file")
     if file is None or not file.filename:

@@ -37,6 +37,10 @@ def _add_missing_columns(conn):
     for name, definition in NEW_RUN_COLUMNS.items():
         if name not in have:
             conn.execute(f"ALTER TABLE pipeline_runs ADD COLUMN {name} {definition}")
+    if "phone" not in {row["name"] for row in conn.execute("PRAGMA table_info(users)")}:
+        conn.execute("ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
+    if "area" not in {row["name"] for row in conn.execute("PRAGMA table_info(users)")}:
+        conn.execute("ALTER TABLE users ADD COLUMN area TEXT NOT NULL DEFAULT ''")
     # Routes got a collection time later; older databases get the default 06:00.
     if "collection_time" not in {row["name"] for row in conn.execute("PRAGMA table_info(routes)")}:
         conn.execute("ALTER TABLE routes ADD COLUMN collection_time TEXT NOT NULL DEFAULT '06:00'")

@@ -1,6 +1,6 @@
-# Barangay Waste Log (CS-11)
+# EcoTrack: Barangay Waste Log (CS-11)
 
-![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-140%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
+![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-181%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
 
 **Solid Waste Collection Log and Segregation Compliance Report** for the barangays of Lingayen, Pangasinan.
 ELEC 4 (Python) case study, Group 8.
@@ -12,7 +12,7 @@ ELEC 4 (Python) case study, Group 8.
 
 ## 1. Project title, live URL and badges
 
-**Barangay Waste Log: Solid Waste Collection Log and Segregation Compliance Report** (CS-11, ELEC 4 Python, Group 8)
+**EcoTrack (Barangay Waste Log): Solid Waste Collection Log and Segregation Compliance Report** (CS-11, ELEC 4 Python, Group 8)
 
 - Live URL: https://barangay-waste-log.onrender.com
 - Repository: https://github.com/nckirizz/ELEC4-GROUP8-CS-11
@@ -31,22 +31,29 @@ ELEC 4 (Python) case study, Group 8.
 
 | Role | What they do in the system |
 |---|---|
-| Barangay environment officer | Manages collections, violations, routes, puroks and accounts; uploads CSV files; reads reports |
-| Garbage collector | Logs collections and violations from the route (phone first); sees "my routes" |
-| Municipal ENRO | Read-only: dashboard and monthly compliance report |
+| Barangay environment officer | Manages collections, violations, routes, puroks and accounts; uploads CSV files; reads reports; has the collectors' phone numbers |
+| Garbage collector | Logs collections and violations from the route (phone first); sees the weather, today's route and a route map |
+| Municipal ENRO | Read-only: dashboard, records and monthly compliance report; can find the officers' phone numbers |
 
 The group's compliance target is a **diversion rate of 50%**. This is **our own assumption** (RA 9003 requires at least 25%) and can be changed in one place, `TARGET_DIVERSION_PERCENT` in `pipeline/process.py`.
 
 ## 3. Features
 
-- Login with three roles; a different menu and home page for each role.
-- Two-level areas: barangay, then purok. Officers can add and rename puroks.
-- Collections and violations: add, edit and delete (edit and delete for officers), with validation messages.
-- Routes and schedule: day, collector, and the real streets of the barangay.
-- Dashboard with stat cards, compliance per barangay and per purok, and a 7-day weather forecast (Open-Meteo).
-- Monthly compliance report with charts (kilograms by waste type, diversion rate against the target) and a print button.
+- Login with three roles; a different menu and home page for each role. Long explanations are hidden behind a small "?" icon that shows its text on hover or tap.
+- **Collections** page: an add form on top (collectors and officers) with one kilo box per waste type, so one pickup with several waste types is saved in one go (one record per type) and every collection below (October and November 2026), with filters (barangay, purok, waste type, month), sorting, and edit/delete for officers. The ENRO sees the list only.
+- **Violations** page: the same layout for segregation violations (log, list, mark resolved).
+- **Mark as done**: on his home page the collector taps "Mark as done", enters the kilos per waste type, and they are saved as today's collections for that purok (through the same Validate, Clean and Store stages) while the route is marked finished; Undo removes the mark and the kilos saved with that tap (collections typed in on the Collections page stay). The officer's Routes page shows a Today column (done with the time, or not yet) and a line such as "Today (Thu): 3 of 6 routes done".
+- **Collectors work only on their own puroks**: the forms list only the barangays and puroks on the collector's routes, the server refuses anything else (403), and his lists show only those puroks (a collector with no routes yet falls back to his area). Each saved record keeps who logged it.
+- **Barangays and puroks** page (officers, under Manage): all 32 barangays of Lingayen with their puroks; add and rename puroks ("purok1" is tidied to "Purok 1"). Every barangay dropdown lists the four sample barangays first and the other 28 below, and the dashboard can show all 32.
+- Routes and schedule with day **and collection time**, the real streets of the barangay, the collector's phone number, and a **route map** (OpenStreetMap through Leaflet) with a sample route that follows the roads (OSRM routing on OpenStreetMap data) and a truck at the start. The stops are illustrative, not exact positions.
+- Dashboard with stat cards, compliance per barangay and per purok, and the weather card at the top of the collector's home page (collectors are the ones out on the route; the officer and ENRO dashboards stay focused on compliance numbers).
+- **Sort controls** on every table: click a heading or use the "Sort by" box (dashboard, report, collections, violations, routes, barangays, accounts, contacts).
+- **Contacts** page: officers, collectors and ENRO with phone numbers (made-up sample numbers).
+- Monthly compliance report with charts (kilograms by waste type, diversion rate against the target), sortable tables and a print button.
 - Five-stage data pipeline with CSV upload, a run log and a rejected-rows list.
-- User accounts: officers create, edit and delete accounts.
+- User accounts with phone numbers and, for collectors, an **area** (the barangays they cover, chosen close together: collectors 01-10 cover Maniboc and Pangapisan North, 11-20 cover Libsong East and Poblacion). A route can only be given to a collector who covers that barangay, and a new route shows up at once on that collector's home page and My routes.
+- Dashboard **month picker**: all months or one month; the stat cards and both compliance tables follow it (a purok's rating is for the chosen month, so "puroks needing improvement" changes with the month).
+- Dashboard stat cards include **barangays covered** (out of 32). "Puroks needing improvement" counts only puroks that already have collections, so a new purok is rated after its first collection.
 - Architecture page and a Compare page (AI slop vs. engineered).
 
 | Login | Officer dashboard |
@@ -58,6 +65,10 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 | ![Collector on a phone](docs/screenshots/09-collector-phone.png) | ![ENRO dashboard](docs/screenshots/10-enro-dashboard.png) |
 
 ![Routes](docs/screenshots/03-routes.png)
+![Collections](docs/screenshots/12-collections.png)
+![Violations](docs/screenshots/13-violations.png)
+![Barangays](docs/screenshots/14-barangays.png)
+![Contacts](docs/screenshots/15-contacts.png)
 ![Monthly report](docs/screenshots/04-monthly-report.png)
 ![Pipeline page](docs/screenshots/05-pipeline.png)
 ![Accounts](docs/screenshots/06-accounts.png)
@@ -69,7 +80,7 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 | Language and runtime | Python 3.11 or newer (Render runs 3.12.7) |
 | Framework | Flask 3 with a `/api` Blueprint; gunicorn in production |
 | Database | SQLite (`schema.sql`) |
-| Frontend | Plain HTML, CSS and JavaScript (Jinja templates, inline SVG charts); Mermaid 10.9.1 for the pipeline diagram (copy kept in `static/vendor/`) |
+| Frontend | Plain HTML, CSS and JavaScript (Jinja templates, inline SVG charts, shared `static/app.js`); Mermaid 10.9.1 for the pipeline diagram and Leaflet 1.9.4 for the route map (both kept in `static/vendor/`) |
 | Testing | `unittest` (standard library) with `unittest.mock` for the weather API |
 | Hosting | Render (free web service), code on GitHub |
 
@@ -166,7 +177,8 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | GET | /api/puroks?barangay= | Puroks | - | `[{"id":1,"barangay":"Maniboc","name":"Purok 1"}]` | any |
 | POST | /api/puroks | Add a purok | `barangay`, `name` | 201 `{"id":33,...}` | officer |
 | PUT | /api/puroks/<id> | Rename a purok (old records follow) | `name` | 200 `{"id":3,"name":"..."}` | officer |
-| GET | /api/collections | List (filters: barangay, purok, waste_type, limit) | - | `[{"id":1,"collected_on":"2026-11-30","barangay":"Maniboc","purok":"Purok 1","waste_type":"recyclable","weight_kg":55}]` | any |
+| DELETE | /api/puroks/<id> | Delete a purok with no collections or violations (its routes go with it); 409 otherwise | - | `{"deleted":33,"routes_removed":1}` | officer |
+| GET | /api/collections | List (filters: barangay, purok, waste_type, month=YYYY-MM, limit up to 2000) | - | `[{"id":1,"collected_on":"2026-11-30","barangay":"Maniboc","purok":"Purok 1","waste_type":"recyclable","weight_kg":55}]` | any |
 | POST | /api/collections | Add a collection | `date`, `barangay`, `purok`, `waste_type`, `weight_kg` | 201 the new record | collector, officer |
 | PUT | /api/collections/<id> | Edit | same as POST | 200 | officer |
 | DELETE | /api/collections/<id> | Delete | - | `{"deleted":5}` | officer |
@@ -175,21 +187,25 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | PUT / DELETE | /api/violations/<id> | Edit / delete | as POST (+ `resolved`) | 200 | officer |
 | GET | /api/routes?barangay=&mine=1 | Routes and schedule | - | `[{"day":"Mon","purok":"Purok 1","stops":"..."}]` | any |
 | POST / PUT / DELETE | /api/routes[/<id>] | Manage routes | `name`, `barangay`, `purok`, `day`, `time` (HH:MM, default 06:00), `stops`, `collector_id` | 201 / 200 | officer |
-| GET | /api/users | List accounts | - | `[{"id":1,"username":"officer01","role":"officer"}]` | officer |
-| POST / PUT / DELETE | /api/users[/<id>] | Manage accounts (cannot delete yourself or the last officer) | `username`, `full_name`, `role`, `password` | 201 / 200 | officer |
+| GET | /api/users | List accounts | - | `[{"id":1,"username":"officer01","role":"officer","phone":"0900 000 0001"}]` | officer |
+| GET | /api/contacts | Name, role and phone of every account (no usernames) | - | `[{"name":"Maria Santos","role":"officer","phone":"0900 000 0001"}]` | any |
+| POST / PUT / DELETE | /api/users[/<id>] | Manage accounts (cannot delete yourself or the last officer) | `username`, `full_name`, `role`, `password`, `phone` (optional, 09XX XXX XXXX), `area` (collectors: list of barangays) | 201 / 200 | officer |
+| POST / DELETE | /api/routes/<id>/done | Mark today's route as finished / undo (route rows also return `done_today`) | `weights`: kg per waste type, saved as collections | 201 `{"route_id":9,"done_on":"2026-12-10","done_at":"07:45"}` | collector (own routes), officer |
 | GET | /api/weather | 7-day forecast (cached) | - | `{"available":true,"days":[...]}` | any |
-| GET | /api/summary | Compliance per purok | - | `[{"barangay":"Maniboc","purok":"Purok 1","diversion_rate":60.8,"status":"compliant"}]` | any |
+| GET | /api/summary?month= | Compliance per purok (optional month YYYY-MM) | - | `[{"barangay":"Maniboc","purok":"Purok 1","diversion_rate":60.8,"status":"compliant"}]` | any |
 | GET | /api/reports/months | Months that have data | - | `["2026-11"]` | any |
 | GET | /api/reports/monthly?month=2026-11 | Monthly report | - | `{"totals":{...},"puroks":[...],"barangays":[...]}` | any |
 | GET | /api/pipeline/runs | Recent pipeline runs | - | `[{"stages":[...]}]` | any |
 | GET | /api/pipeline/runs/<run_id>/rejects | Rejected rows of a run | - | `[{"row":3,"reason":"..."}]` | any |
-| POST | /api/pipeline/upload | Upload a CSV (multipart `file`) | file | `{"saved":5,"rejected_total":7,...}` | collector, officer |
+| POST | /api/pipeline/upload | Upload a CSV (multipart `file`) | file | `{"saved":5,"rejected_total":7,...}` | officer |
 
 ## 9. External APIs
 
 | API | Link | Purpose | Key |
 |---|---|---|---|
-| Open-Meteo | https://open-meteo.com | 7-day weather forecast for Lingayen, shown on the dashboard | No key |
+| Open-Meteo | https://open-meteo.com | 7-day weather forecast for Lingayen, shown on the collector's home page | No key |
+| OpenStreetMap tiles | https://www.openstreetmap.org | Background map tiles for the route map (loaded by the visitor's browser through Leaflet) | No key |
+| OSRM demo router | https://project-osrm.org | Road path for the sample route line, so it follows real roads; a dashed straight line is shown if it is unreachable | No key |
 
 The call has a 5 second timeout, a 30-minute cache and a friendly message if it fails (`services/weather.py`). Render shares outgoing addresses, so Open-Meteo sometimes answers HTTP 429 there; the dashboard then calls Open-Meteo from the visitor's browser instead. No payment provider is used: this system does not collect money.
 
@@ -222,7 +238,7 @@ Copy `.env.example` to `.env` (never commit `.env`).
 
 ## 12. Database setup and sample data
 
-Tables (`schema.sql`): `users`, `barangays`, `puroks`, `routes`, `collections`, `violations`, `pipeline_runs`, `pipeline_rejects`. A purok belongs to a barangay; collections, violations and routes point at a purok.
+Tables (`schema.sql`): `users`, `barangays`, `puroks`, `routes`, `route_done`, `collections`, `violations`, `pipeline_runs`, `pipeline_rejects`. A purok belongs to a barangay; collections, violations and routes point at a purok.
 
 ```mermaid
 erDiagram
@@ -244,12 +260,12 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 
 | Main table | Sample records |
 |---|---|
-| users | 60 |
+| users | 60 (each with a made-up sample phone number) |
 | barangays (real Lingayen names) | 32 |
 | puroks | 32 (Purok 1 to 8 in Libsong East, Maniboc, Pangapisan North and Poblacion) |
 | routes | 32 |
-| collections | 541 (November 2026) |
-| violations | 60 |
+| collections | 1,113 (October and November 2026) |
+| violations | 90 |
 
 **Test accounts for the panel** (test data only, password `waste2026`): `officer01`, `collector01`, `enro01`. Passwords are stored hashed. Names are made up.
 
@@ -259,7 +275,7 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 python -m unittest discover -s tests -v
 ```
 
-140 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+181 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 ![Test results](docs/screenshots/11-tests.png)
 

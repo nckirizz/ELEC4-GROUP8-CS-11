@@ -1,13 +1,15 @@
 {# Shared top bar. The menu depends on the logged-in role, so each role only sees what it can use. #}
 {% set role = session.get("role") %}
+{% set admin = [] %}
 {% if role == "officer" %}
-  {% set links = [("/", "Dashboard"), ("/routes", "Routes"), ("/report", "Report"), ("/pipeline", "Pipeline"), ("/users", "Accounts")] %}
+  {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "Routes"), ("/report", "Report"), ("/contacts", "Contacts")] %}
+  {% set admin = [("/barangays", "Barangays and puroks"), ("/pipeline", "Data pipeline"), ("/users", "Accounts")] %}
   {% set role_label = "Officer" %}
 {% elif role == "collector" %}
-  {% set links = [("/", "Collect"), ("/routes", "My routes")] %}
+  {% set links = [("/", "Home"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "My routes"), ("/contacts", "Contacts")] %}
   {% set role_label = "Collector" %}
 {% elif role == "enro" %}
-  {% set links = [("/", "Dashboard"), ("/report", "Report")] %}
+  {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/report", "Report"), ("/contacts", "Contacts")] %}
   {% set role_label = "ENRO" %}
 {% else %}
   {% set links = [] %}
@@ -15,11 +17,19 @@
 {% endif %}
 <header class="site-nav">
   <div class="nav-in">
-    <a class="brand" href="/"><span class="plate">CS-11</span> Barangay Waste Log</a>
+    <a class="brand" href="/"><span class="plate">{{ app_name }}</span></a>
     <nav class="nav-links" aria-label="Main">
       {% for href, label in links %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+      {% if admin %}
       <details>
-        <summary>About</summary>
+        <summary{% if request.path in admin | map("first") | list %} class="current"{% endif %}>Manage</summary>
+        <div class="menu">
+          {% for href, label in admin %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+        </div>
+      </details>
+      {% endif %}
+      <details>
+        <summary{% if request.path in ["/architecture", "/compare"] %} class="current"{% endif %}>About</summary>
         <div class="menu">
           <a href="/architecture"{% if request.path == "/architecture" %} aria-current="page"{% endif %}>How it works (architecture)</a>
           <a href="/compare"{% if request.path == "/compare" %} aria-current="page"{% endif %}>UI before and after</a>

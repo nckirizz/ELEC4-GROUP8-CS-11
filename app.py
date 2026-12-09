@@ -16,6 +16,10 @@ from database import init_db
 from seed import seed_if_empty
 
 
+APP_NAME = "EcoTrack"                      # shown in the title bar, the navbar and the login page
+APP_TAGLINE = "Solid Waste Collection Log and Segregation Compliance Report"
+
+
 def create_app(db_path=None, seed=None):
     app = Flask(__name__)
     app.config["DATABASE_PATH"] = db_path or os.getenv("DATABASE_PATH", "waste.db")
@@ -29,6 +33,10 @@ def create_app(db_path=None, seed=None):
         seed_if_empty(app.config["DATABASE_PATH"])
     app.register_blueprint(api)
 
+    @app.context_processor
+    def names():
+        return {"app_name": APP_NAME, "app_tagline": APP_TAGLINE}
+
     @app.get("/")
     def index():
         if "user_id" not in session:
@@ -41,9 +49,7 @@ def create_app(db_path=None, seed=None):
 
     @app.get("/pipeline")
     def pipeline_page():
-        if "user_id" not in session:
-            return redirect("/login")
-        return render_template("pipeline.html")
+        return _page("pipeline.html", ("officer", "enro"))
 
     @app.get("/architecture")
     def architecture_page():
@@ -60,15 +66,36 @@ def create_app(db_path=None, seed=None):
 
     @app.get("/report")
     def report_page():
-        if "user_id" not in session:
-            return redirect("/login")
-        return render_template("report.html")
+        return _page("report.html", ("officer", "enro"))
 
     @app.get("/routes")
     def routes_page():
         if "user_id" not in session:
             return redirect("/login")
         return render_template("routes.html")
+
+    def _page(template, roles=None):
+        if "user_id" not in session:
+            return redirect("/login")
+        if roles and session.get("role") not in roles:
+            return redirect("/")
+        return render_template(template)
+
+    @app.get("/collections")
+    def collections_page():
+        return _page("collections.html")
+
+    @app.get("/violations")
+    def violations_page():
+        return _page("violations.html")
+
+    @app.get("/barangays")
+    def barangays_page():
+        return _page("barangays.html", ("officer",))
+
+    @app.get("/contacts")
+    def contacts_page():
+        return _page("contacts.html")
 
     @app.get("/users")
     def users_page():

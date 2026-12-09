@@ -3,49 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Routes - Barangay Waste Log</title>
-  <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
-    .sub { color:var(--muted); margin:0 0 16px; }
-    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
-    .top a { color:var(--good); text-decoration:none; font-weight:600; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    table { width:100%; border-collapse:collapse; font-size:.9rem; }
-    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
-    .scroll { overflow-x:auto; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
-    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
-    input, select, button { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font:inherit; }
-    button { cursor:pointer; } button.primary { background:var(--good); color:#fff; border:0; font-weight:600; margin-top:10px; }
-    button.small { width:auto; padding:4px 10px; margin-right:4px; background:var(--card); }
-    button.danger { color:var(--bad); border-color:var(--bad); }
-    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
-    dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; width:min(440px,92vw); }
-    dialog::backdrop { background:rgba(0,0,0,.5); }
-    .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
-    td:first-child { white-space:nowrap; } [hidden] { display:none !important; } .actcol { white-space:nowrap; }
-  </style>
+  <title>Routes - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+  <style>
+    .officer-only, .actcol { display:none; } body.officer .officer-only { display:block; } body.officer .actcol { display:table-cell; white-space:nowrap; }
+    dialog { width:min(440px,92vw); } dialog::backdrop { background:rgba(0,0,0,.5); }
+    .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
+    td:first-child { white-space:nowrap; } [hidden] { display:none !important; }
+    .maprow { margin-bottom:10px; max-width:520px; }
+    .maprow button { margin:0 !important; width:auto !important; }
+    @media (max-width:600px) { .maprow { grid-template-columns:1fr; } }
+  </style>
 </head>
-<body>
+<body class="{{ session.get('role', '') }}">
 {% include "_nav.html" %}
 <main>
-  <h1>Collection routes and schedule</h1>
-  <p class="sub">Which purok is collected on which day, by whom, and the streets along the way. Collectors see their own routes first.</p>
+  <h1>Routes and schedule
+    <span class="qtip" data-tip="Which purok is collected on which day and at what time, by whom, and the streets along the way. Collectors see their own routes first."></span></h1>
 
-  <section class="card" id="mine-card" hidden>
-    <h2>My routes</h2>
-    <div class="scroll"><table><thead><tr><th>Day</th><th>Time</th><th>Area</th><th>Route</th><th>Stops</th></tr></thead><tbody id="mine"></tbody></table></div>
+  <section class="card" id="map-card">
+    <h2>Route map <span class="qtip" data-tip="A sample route for the chosen route, drawn on the roads near its barangay (road path from OpenStreetMap routing). It shows the idea, not the exact stops."></span></h2>
+    <div class="maprow">
+      <div><label for="m-route">Route</label><select id="m-route"></select></div>
+    </div>
+    <div id="map" class="mapbox" role="img" aria-label="Map with a sample collection route"></div>
+    <p class="sub" id="m-info" style="margin:8px 0 0"></p>
   </section>
 
-  <section class="card officer-only" id="add-card" hidden>
+  <section class="card" id="mine-card" hidden>
+    <h2>My routes <span class="sub" id="my-area"></span></h2>
+    <div class="scroll"><table id="t-mine"><thead><tr><th>Day</th><th>Time</th><th>Area</th><th>Route</th><th>Stops</th><th>Today</th><th class="nosort"></th></tr></thead><tbody id="mine"></tbody></table></div>
+  </section>
+
+  <section class="card officer-only" id="add-card">
     <h2>Add a route</h2>
     <div class="grid">
       <div><label for="r-name">Route name</label><input id="r-name" maxlength="40" placeholder="Route A"></div>
@@ -55,7 +48,7 @@
       <div><label for="r-time">Time</label><input id="r-time" type="time" value="06:00"></div>
       <div><label for="r-collector">Collector</label><select id="r-collector"></select></div>
     </div>
-    <label for="r-stops" style="margin-top:10px">Stops (streets, in order)</label>
+    <label for="r-stops" style="margin-top:10px">Stops (streets, in order) <span class="qtip" data-tip="Separate streets with a semicolon, for example: Maniboc Street; Salvacion Street"></span></label>
     <input id="r-stops" maxlength="200" placeholder="Maniboc Street; Salvacion Street">
     <button class="primary" id="r-save">Save route</button>
     <div class="msg" id="r-msg" role="status"></div>
@@ -63,13 +56,14 @@
 
   <section class="card">
     <h2>All routes <span class="sub" id="count"></span></h2>
-    <div class="grid" style="margin-bottom:10px">
+    <p class="sub" id="today-line" style="margin:-4px 0 10px"></p>
+    <div class="toolbar">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
       <div><label for="f-day">Day</label><select id="f-day"></select></div>
     </div>
-    <div class="scroll"><table>
-      <thead><tr><th>Day</th><th>Time</th><th>Barangay</th><th>Purok</th><th>Route</th><th>Collector</th><th>Stops</th><th class="actcol">Actions</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="7">Loading...</td></tr></tbody>
+    <div class="scroll"><table id="t-all">
+      <thead><tr><th>Day</th><th>Time</th><th>Barangay</th><th>Purok</th><th>Route</th><th>Collector</th><th>Contact</th><th>Stops</th><th>Today</th><th class="actcol nosort">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
     </table></div>
   </section>
 
@@ -87,94 +81,174 @@
   </dialog>
 </main>
 <script>
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-let ME = null, ROUTES = [], PUROKS = [], COLLECTORS = [], editId = null;
+let ME = null, ROUTES = [], COLLECTORS = [], editId = null;
 
-async function call(method, url, body) {
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  let data = null; try { data = await res.json(); } catch (e) {}
-  if (res.status === 401) window.location = "/login";
-  return { ok: res.ok, data };
-}
-
-function barangays() { return [...new Set(PUROKS.map((p) => p.barangay))].sort(); }
-function linkAreas(bId, pId, b, p) {
-  const bs = $(bId), ps = $(pId);
-  bs.innerHTML = barangays().map((n) => `<option>${esc(n)}</option>`).join("");
-  if (b) bs.value = b;
-  const fill = (pick) => { ps.innerHTML = PUROKS.filter((x) => x.barangay === bs.value).map((x) => `<option>${esc(x.name)}</option>`).join(""); if (pick) ps.value = pick; };
-  bs.onchange = () => fill(); fill(p);
-}
-function fillCollectors(id, chosen) {
-  $(id).innerHTML = '<option value="">(unassigned)</option>' + COLLECTORS.map((c) => `<option value="${c.id}">${esc(c.full_name)}</option>`).join("");
+// Only collectors who cover the chosen barangay are offered (a collector with no area can go anywhere).
+function fillCollectors(id, chosen, barangay) {
+  const fits = COLLECTORS.filter((c) => !barangay || !c.area.length || c.area.includes(barangay));
+  $(id).innerHTML = '<option value="">(unassigned)</option>' + fits.map((c) =>
+    `<option value="${c.id}">${esc(c.full_name)}${c.area.length ? " (" + esc(c.area.join(", ")) + ")" : ""}</option>`).join("")
+    + (fits.length ? "" : '<option value="" disabled>No collector covers this barangay yet</option>');
   $(id).value = chosen == null ? "" : String(chosen);
 }
+// Refill the collector list whenever the barangay of a form changes.
+function linkCollectors(bId, cId, chosen) {
+  const b = $(bId), old = b.onchange;
+  b.onchange = () => { if (old) old(); fillCollectors(cId, null, b.value); };
+  fillCollectors(cId, chosen, b.value);
+}
 const dayOptions = (id, all) => { $(id).innerHTML = (all ? '<option value="">All days</option>' : "") + DAYS.map((d) => `<option>${d}</option>`).join(""); };
+// Today column: done (with the time), not yet, or not scheduled today.
+const todayCell = (r) => r.day !== TODAY ? '<span class="sub">-</span>'
+  : r.done_today ? `<span class="pill ok">done ${esc(r.done_today)}</span>` : '<span class="pill muted">not yet</span>';
+const phoneLink = (r) => r.collector_phone ? `<a class="call" href="tel:${esc(r.collector_phone.replace(/\s/g, ""))}">${esc(r.collector_phone)}</a>` : '<span class="sub">-</span>';
 
 function draw() {
   const b = $("f-barangay").value, d = $("f-day").value, officer = ME.role === "officer";
   const shown = ROUTES.filter((r) => (!b || r.barangay === b) && (!d || r.day === d));
   $("count").textContent = "(" + shown.length + " of " + ROUTES.length + ")";
   $("rows").innerHTML = shown.length ? shown.map((r) =>
-    `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.barangay)}</td><td>${esc(r.purok)}</td><td>${esc(r.name)}</td><td>${esc(r.collector || "unassigned")}</td><td>${esc(r.stops)}</td>
+    `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.barangay)}</td><td>${esc(r.purok)}</td><td>${esc(r.name)}</td><td>${esc(r.collector || "unassigned")}</td><td>${phoneLink(r)}</td><td>${esc(r.stops)}
+     <button class="small" data-map="${r.id}" style="margin-left:6px">Map</button></td><td>${todayCell(r)}</td>
      ${officer ? `<td class="actcol"><button class="small" data-edit="${r.id}">Edit</button><button class="small danger" data-del="${r.id}">Delete</button></td>` : ""}</tr>`).join("")
-    : '<tr><td colspan="8">No routes match.</td></tr>';
+    : '<tr><td colspan="10">No routes match.</td></tr>';
 }
 
 async function load() {
   ROUTES = (await call("GET", "/api/routes")).data || [];
   const mine = ROUTES.filter((r) => r.collector_id === ME.id);
   $("mine-card").hidden = ME.role !== "collector";
-  $("mine").innerHTML = mine.length ? mine.map((r) => `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.barangay)}, ${esc(r.purok)}</td><td>${esc(r.name)}</td><td>${esc(r.stops)}</td></tr>`).join("")
-    : '<tr><td colspan="5">No routes assigned to you yet.</td></tr>';
+  $("mine").innerHTML = mine.length ? mine.map((r) => `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.barangay)}, ${esc(r.purok)}</td><td>${esc(r.name)}</td><td>${esc(r.stops)}</td><td>${todayCell(r)}</td>
+      <td><button class="small" data-map="${r.id}">Map</button></td></tr>`).join("")
+    : '<tr><td colspan="7">No routes assigned to you yet.</td></tr>';
   draw();
+  fillMapChoices(mine);
+  const todays = ROUTES.filter((r) => r.day === TODAY);
+  $("today-line").textContent = todays.length
+    ? `Today (${TODAY}): ${todays.filter((r) => r.done_today).length} of ${todays.length} routes done.` : `No routes are scheduled today (${TODAY}).`;
 }
 
-async function init() {
-  const me = await call("GET", "/api/me"); if (!me.ok) return;
-  ME = me.data; $("who").textContent = ME.name;
-  const officer = ME.role === "officer";
-  if (!officer) document.querySelectorAll(".actcol").forEach((e) => e.remove());
-  PUROKS = (await call("GET", "/api/puroks")).data || [];
-  if (officer) {
-    $("add-card").hidden = false;
-    COLLECTORS = ((await call("GET", "/api/users")).data || []).filter((u) => u.role === "collector");
-    linkAreas("r-barangay", "r-purok"); dayOptions("r-day"); fillCollectors("r-collector");
+/* ---- map: a simple sample route line --------------------------------------------------------
+   Each sample barangay has an approximate centre in Lingayen. The line is a made-up loop around
+   that centre, one point per stop, so the map shows the idea of the route, not exact streets. */
+const CENTRE = {
+  "Poblacion": [16.0207, 120.2318], "Libsong East": [16.0285, 120.2420],
+  "Maniboc": [16.0150, 120.2200], "Pangapisan North": [16.0380, 120.2300],
+};
+const LOOP = [[-0.0030, -0.0035], [0.0010, 0.0030], [0.0055, 0.0005], [0.0045, -0.0045], [0.0005, -0.0065], [-0.0040, -0.0040], [-0.0060, 0.0020]];
+let map = null, layer = null;
+const TODAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
+
+function fillMapChoices(mine) {
+  const list = ME.role === "collector" && mine.length ? mine : ROUTES;
+  $("m-route").innerHTML = list.map((r) => `<option value="${r.id}">${esc(r.day)} ${esc(r.time)} - ${esc(r.name)} (${esc(r.barangay)}, ${esc(r.purok)})</option>`).join("");
+  const todays = list.find((r) => r.day === TODAY);
+  $("m-route").value = String((todays || list[0] || {}).id || "");
+}
+
+function showRoute(id) {
+  const r = ROUTES.find((x) => x.id === Number(id));
+  if (!r) return;
+  if (!map) {
+    map = L.map("map", { scrollWheelZoom: false }).setView([16.0214, 120.2316], 15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+    layer = L.layerGroup().addTo(map);
   }
-  $("f-barangay").innerHTML = '<option value="">All barangays</option>' + barangays().map((n) => `<option>${esc(n)}</option>`).join("");
-  dayOptions("f-day", true);
-  $("f-barangay").onchange = draw; $("f-day").onchange = draw;
-  await load();
+  layer.clearLayers();
+  const c = CENTRE[r.barangay] || [16.0214, 120.2316];
+  const streets = r.stops.split(";").map((s) => s.trim()).filter(Boolean);
+  const n = Math.max(streets.length, 2);
+  // At least four points so the line is long enough to read; more stops use more of the loop.
+  const pts = LOOP.slice(0, Math.min(Math.max(n + 1, 4), LOOP.length)).map(([a, b]) => [c[0] + a, c[1] + b]);
+  const line = L.polyline(pts, { color: "#16994a", weight: 6, opacity: .8, dashArray: "4 8" }).addTo(layer);
+  const dots = pts.slice(1).map((p, i) => L.circleMarker(p, { radius: 7, color: "#fff", weight: 2, fillColor: "#16994a", fillOpacity: 1 })
+    .bindTooltip(streets[i] || "Stop " + (i + 1)).addTo(layer));
+  const truck = L.marker(pts[0], { icon: L.divIcon({ className: "", html: '<img class="truck-pin" src="/static/garbage-truck.svg" alt="Garbage truck">', iconSize: [48, 30], iconAnchor: [24, 26] }), zIndexOffset: 1000 })
+    .bindTooltip("Start").addTo(layer);
+  followRoads(pts, line, [truck, ...dots], r.id);
+  map.fitBounds(L.latLngBounds(pts).pad(0.2));
+  $("m-info").textContent = `${r.day} ${r.time} \u00b7 ${r.name} \u00b7 ${r.barangay}, ${r.purok} \u00b7 Collector: ${r.collector || "unassigned"}. Stops: ${r.stops || "none listed"}.`;
 }
 
+// Ask the free OSRM demo router for the road path through the points, so the line follows real
+// roads. If it cannot be reached, the dashed straight line stays (the page still works).
+const ROAD_CACHE = {};
+async function followRoads(pts, line, markers, routeId) {
+  try {
+    let hit = ROAD_CACHE[routeId];
+    if (!hit) {
+      const coords = pts.map(([la, lo]) => lo + "," + la).join(";");
+      const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch("https://router.project-osrm.org/route/v1/driving/" + coords + "?overview=full&geometries=geojson", { signal: ctrl.signal });
+      clearTimeout(timer);
+      const data = await res.json();
+      if (!res.ok || !data.routes || !data.routes.length) return;
+      hit = ROAD_CACHE[routeId] = {
+        path: data.routes[0].geometry.coordinates.map(([lo, la]) => [la, lo]),
+        // where the router put each point on the nearest road, so the dots sit on the line
+        snapped: (data.waypoints || []).map((w) => [w.location[1], w.location[0]]),
+      };
+    }
+    if (!layer.hasLayer(line)) return;            // the user picked another route meanwhile
+    line.setLatLngs(hit.path); line.setStyle({ dashArray: null });
+    hit.snapped.forEach((p, i) => { if (markers[i]) markers[i].setLatLng(p); });
+    map.fitBounds(L.latLngBounds(hit.path).pad(0.2));
+  } catch (e) { /* keep the straight dashed line */ }
+}
+
+$("m-route").onchange = () => showRoute($("m-route").value);
+
+/* ---- forms ----------------------------------------------------------------------------------- */
 const payload = (p) => ({ name: $(p + "-name").value, barangay: $(p + "-barangay").value, purok: $(p + "-purok").value,
   day: $(p + "-day").value, time: $(p + "-time").value, stops: $(p + "-stops").value, collector_id: $(p + "-collector").value ? Number($(p + "-collector").value) : null });
 
 $("r-save").onclick = async () => {
   const r = await call("POST", "/api/routes", payload("r"));
-  $("r-msg").className = "msg " + (r.ok ? "ok" : "err");
-  $("r-msg").textContent = r.ok ? "Route saved." : r.data.error;
+  report($("r-msg"), r, "Route saved.");
   if (r.ok) { $("r-name").value = ""; $("r-stops").value = ""; load(); }
 };
 
 document.addEventListener("click", async (ev) => {
-  const e = ev.target.dataset.edit, d = ev.target.dataset.del;
-  if (e) {
-    const r = ROUTES.find((x) => x.id === Number(e)); editId = r.id;
-    $("e-name").value = r.name; linkAreas("e-barangay", "e-purok", r.barangay, r.purok);
-    dayOptions("e-day"); $("e-day").value = r.day; $("e-time").value = r.time; fillCollectors("e-collector", r.collector_id);
+  const d = ev.target.dataset;
+  if (d.map) { $("m-route").value = d.map; $("map-card").scrollIntoView({ behavior: "smooth" }); showRoute(d.map); }
+  if (d.edit) {
+    const r = ROUTES.find((x) => x.id === Number(d.edit)); editId = r.id;
+    $("e-name").value = r.name; linkAreaSelects("e-barangay", "e-purok", r.barangay, r.purok);
+    dayOptions("e-day"); $("e-day").value = r.day; $("e-time").value = r.time; linkCollectors("e-barangay", "e-collector", r.collector_id);
     $("e-stops").value = r.stops; $("e-msg").textContent = ""; $("dlg").showModal();
   }
-  if (d && confirm("Delete this route?")) { await call("DELETE", "/api/routes/" + d); load(); }
+  if (d.del && confirm("Delete this route?")) { await call("DELETE", "/api/routes/" + d.del); load(); }
 });
 $("e-cancel").onclick = () => $("dlg").close();
 $("e-save").onclick = async () => {
   const r = await call("PUT", "/api/routes/" + editId, payload("e"));
   if (r.ok) { $("dlg").close(); load(); } else $("e-msg").textContent = r.data.error;
 };
-init();
+
+(async () => {
+  const me = await call("GET", "/api/me"); if (!me.ok) return;
+  ME = me.data;
+  if (ME.area && ME.area.length) $("my-area").textContent = "(your area: " + ME.area.join(", ") + ")";
+  const officer = ME.role === "officer";
+  await loadAreas();
+  if (officer) {
+    COLLECTORS = ((await call("GET", "/api/users")).data || []).filter((u) => u.role === "collector");
+    // Coming from the Barangays page ("Assign a collector"): fill in the purok and jump to the form.
+    const q = new URLSearchParams(location.search);
+    linkAreaSelects("r-barangay", "r-purok", q.get("barangay"), q.get("purok")); dayOptions("r-day"); linkCollectors("r-barangay", "r-collector");
+    if (q.get("purok")) {
+      $("r-name").value = q.get("purok") + " route";
+      setTimeout(() => { $("add-card").scrollIntoView({ behavior: "smooth" }); $("r-collector").focus(); }, 300);
+    }
+  }
+  fillBarangays("f-barangay", true);
+  dayOptions("f-day", true);
+  $("f-barangay").onchange = draw; $("f-day").onchange = draw;
+  await load();
+  enableSort($("t-all")); enableSort($("t-mine"));
+  showRoute($("m-route").value);
+})();
 </script>
 </body>
 </html>

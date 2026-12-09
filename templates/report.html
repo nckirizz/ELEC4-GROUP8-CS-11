@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Monthly compliance report - Barangay Waste Log</title>
+  <title>Monthly compliance report - {{ app_name }}</title>
   <style>
     :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f;
             --c-biodegradable:#4f9a5f; --c-recyclable:#3b82b8; --c-residual:#8a8f87; --c-special:#d19a2e; }
@@ -43,12 +43,13 @@
     }
   </style>
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
 </head>
 <body>
 {% include "_nav.html" %}
 <main>
   <h1>Monthly compliance report</h1>
-  <p class="sub" id="subtitle">Barangay Waste Log (CS-11)</p>
+  <p class="sub" id="subtitle">{{ app_name }} (CS-11)</p>
 
   <div class="controls">
     <label for="month">Month</label>
@@ -60,23 +61,11 @@
 </main>
 
 <script>
-const $ = (id) => document.getElementById(id);
 const TYPES = ["biodegradable", "recyclable", "residual", "special"];
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-function esc(text) {
-  const d = document.createElement("div");
-  d.textContent = String(text);
-  return d.innerHTML;
-}
 function monthLabel(m) { return MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4); }
 function kg(n) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
-
-async function getJSON(url) {
-  const res = await fetch(url);
-  if (res.status === 401) { window.location = "/login"; return null; }
-  return res.json();
-}
 
 function stackedChart(barangays) {
   const left = 140, width = 490, row = 34;
@@ -121,7 +110,7 @@ function render(data) {
     return;
   }
   const legend = TYPES.map((k) => `<span><i style="background:var(--c-${k})"></i>${k}</span>`).join("");
-  $("subtitle").textContent = "Barangay Waste Log (CS-11) - " + monthLabel(data.month);
+  $("subtitle").textContent = "{{ app_name }} (CS-11) - " + monthLabel(data.month);
   $("content").innerHTML = `
     <div class="cards">
       <div class="stat"><b>${kg(t.total_kg)} kg</b><span>Total collected</span></div>
@@ -143,6 +132,23 @@ function render(data) {
     <section class="card"><h2>Violations by type</h2>${data.violation_types.length
       ? `<table><tbody>${data.violation_types.map((v) => `<tr><td>${esc(v.type)}</td><td>${v.count}</td></tr>`).join("")}</tbody></table>`
       : '<p class="empty">No violations recorded this month.</p>'}</section>`;
+  document.querySelectorAll("#content .scroll table").forEach((tbl) => { if (tbl.tHead) enableSort(tbl); });
+  showMissing(data);
+}
+
+// A monthly report only has barangays with collections that month. Say which barangays with puroks
+// had none, so a new purok (or a missed pickup) is not silently left out.
+let BRGYS = null;
+async function showMissing(data) {
+  BRGYS = BRGYS || await getJSON("/api/barangays");
+  const withPuroks = BRGYS.filter((b) => b.puroks > 0).map((b) => b.name);
+  const reported = new Set(data.barangays.map((b) => b.barangay));
+  const missing = withPuroks.filter((n) => !reported.has(n));
+  const note = document.createElement("section");
+  note.className = "card";
+  note.innerHTML = `<h2>Coverage</h2><p style="margin:0">${reported.size} of ${withPuroks.length} barangays with puroks have collections in ${esc(monthLabel(data.month))}
+    (Lingayen has ${BRGYS.length} barangays).${missing.length ? ` <b>No collections yet:</b> ${missing.map(esc).join(", ")}.` : " Every barangay with puroks is in this report."}</p>`;
+  $("content").insertBefore(note, $("content").children[1]);
 }
 
 async function loadMonth(month) {

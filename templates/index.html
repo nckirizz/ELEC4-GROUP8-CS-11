@@ -3,66 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Barangay Waste Log</title>
+  <title>Home - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
   <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc;
-            --good:#2f8f4e; --bad:#c2562f; --bar:#cfe7d6; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731;
-              --good:#58c47a; --bad:#e8805a; --bar:#2c4a38; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
-    .sub { color:var(--muted); margin:0 0 20px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    table { width:100%; border-collapse:collapse; font-size:.92rem; }
-    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
     .bar { background:var(--line); border-radius:5px; height:12px; min-width:90px; }
     .bar > span { display:block; height:100%; border-radius:5px; background:var(--good); }
-    .compliant { color:var(--good); font-weight:600; } .needs { color:var(--bad); font-weight:600; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
-    input, select, button { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px;
-            background:var(--bg); color:var(--ink); font:inherit; }
-    button { background:var(--good); color:#fff; border:0; cursor:pointer; margin-top:10px; font-weight:600; }
-    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
-    .scroll { overflow-x:auto; }
-    .wx { display:grid; grid-template-columns:repeat(auto-fit,minmax(82px,1fr)); gap:8px; }
-    .wx div { border:1px solid var(--line); border-radius:12px; padding:8px 4px; font-size:.8rem; text-align:center; background:#fff; }
-    .wx b { display:block; } .wx small { color:var(--muted); display:block; }
-    .wx .ico { font-size:1.6rem; line-height:1.3; display:block; }
-    .wx .rain { background:#e8f3ff; border-color:#9cc8f0; } .wx .mine { box-shadow:inset 0 -4px 0 var(--good); }
-    .wx-today { display:flex; flex-wrap:wrap; align-items:center; gap:16px; border-radius:14px; padding:14px 18px; margin-bottom:12px;
-                background:linear-gradient(135deg,#e6f7ec,#f4fbf6); border:1px solid #bfe5cc; }
-    .wx-today.wet { background:linear-gradient(135deg,#e1efff,#f2f8ff); border-color:#9cc8f0; }
-    .wx-today .big { font-size:3rem; line-height:1; } .wx-today .temp { font-size:2rem; font-weight:700; }
-    .wx-today .tip { flex:1 1 220px; font-size:.95rem; } .wx-today .tip b { display:block; font-size:1.05rem; }
+    @media (max-width:600px) { .barcell { display:none; } main { padding:14px 10px 40px; } table { font-size:.82rem; } th, td { padding:7px 3px; } }
     td:first-child { white-space:nowrap; }
-    @media (max-width: 600px) { .barcell { display:none; } main { padding:14px 10px 40px; } .card { padding:12px; } table { font-size:.82rem; } th, td { padding:7px 3px; } }
-    @media (max-width: 420px) { table { font-size:.76rem; } th, td { padding:7px 2px; } }
-    .top { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
-    .top a { color:var(--good); text-decoration:none; font-weight:600; }
-    button.small { width:auto; margin:0; padding:5px 12px; background:var(--card); color:var(--ink); border:1px solid var(--line); font-weight:400; }
-    @media (max-width:600px) { .hm { display:none; } }
-    .collector-only, .only-collector, .only-officer, .only-enro, .only-enro-link { display:none; }
-    .role-collector .collector-only { display:block; } .role-collector .only-collector { display:inline; }
-    .role-officer .only-officer { display:inline; } .role-enro .only-enro { display:inline; } .hello .only-enro-link { display:none; } .role-enro .hello .only-enro-link, .role-officer .hello .only-enro-link { display:inline-block; }
-    .role-collector .overview, .role-enro .entry { display:none; }
-    .role-collector main { display:flex; flex-direction:column; }
-    .role-collector main > .hello { order:0; } .role-collector main > .collector-only { order:1; }
-    .role-collector main > .entry { order:2; } .role-collector main > #weather-card { order:3; } .role-collector main > #sample-note { order:9; }
-    .role-collector main > section { order:4; }
-    .officer-only { display:none; } body.officer .officer-only { display:block; }
-    .actcol { display:none; } body.officer .actcol { display:table-cell; white-space:nowrap; }
-    button.danger { color:var(--bad); border-color:var(--bad); } button.small + button.small { margin-left:4px; }
-    dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; width:min(460px,92vw); }
-    dialog::backdrop { background:rgba(0,0,0,.5); } dialog .row { display:flex; gap:8px; margin-top:12px; }
-    dialog .row button { margin:0; } dialog label { margin-top:8px; } dialog .chk { display:flex; align-items:center; gap:8px; }
-    dialog .chk input { width:auto; }
+    .only-collector, .only-officer, .only-enro, .only-staff { display:none; }
+    .role-collector .only-collector { display:block; } .role-officer .only-officer { display:block; }
+    .role-enro .only-enro { display:block; } .role-officer .only-staff, .role-enro .only-staff { display:block; }
+    .role-collector .only-staff { display:none; }
+    .wx-card-top { margin-bottom:16px; }
+    .month-bar { max-width:280px; margin:10px 0 -4px; }
+    .today-route { border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:10px; }
+    .today-route p { margin:0 0 8px; }
+    .today-route.done { background:var(--good-soft); border-color:var(--good); }
+    .done-btn { margin-top:2px !important; font-size:1.05rem; padding:12px !important; }
+    .done-line { color:var(--good); font-weight:700; font-size:1.05rem; display:flex; align-items:center; gap:10px; }
+    .done-line button { margin:0 !important; }
+    .finish { margin-top:6px; } .finish .small { margin-top:8px; }
+    .finish-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:8px 0 4px; }
+    .finish-grid label { font-size:.85rem; color:var(--muted); text-transform:capitalize; }
+    .role-officer .wx-strip.only-officer { display:flex; }
+    .check { display:inline-flex; align-items:center; gap:8px; font-size:.9rem; color:var(--muted); margin:0 0 10px; cursor:pointer; }
+    .check input { width:auto; margin:0; }
+    .muted-row td { color:var(--muted); }
+    .role-collector .quick.only-collector { display:grid; }
+    .role-officer .kpis.only-staff, .role-enro .kpis.only-staff { display:grid; }
   </style>
-  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="role-{{ session.get('role', '') }}">
 {% include "_nav.html" %}
@@ -70,209 +40,84 @@
   <div class="hello">
     <div>
       <h1 id="greeting">Hi, {{ (session.get("name") or "").split(" ")[0] }}</h1>
-      <p class="sub role-line">
-        <span class="only-collector">Log what you collected today and report segregation problems. Your assigned routes are below.</span>
-        <span class="only-officer">Solid Waste Collection Log and Segregation Compliance Report for Lingayen: barangay, then purok.</span>
-        <span class="only-enro">Read-only view for the municipal ENRO: compliance by barangay and purok.</span>
+      <p class="sub">
+        <span class="only-collector">Your day at a glance
+          <span class="qtip" data-tip="Check the weather, see today's route, then log what you collected and report segregation problems."></span></span>
+        <span class="only-officer">Lingayen compliance overview
+          <span class="qtip" data-tip="Solid Waste Collection Log and Segregation Compliance Report for Lingayen: barangay, then purok. Only barangays with puroks have collection data so far."></span></span>
+        <span class="only-enro">Compliance overview (read-only)
+          <span class="qtip" data-tip="Read-only view for the municipal ENRO: compliance by barangay and purok. Open the Report page for the monthly report."></span></span>
       </p>
     </div>
-    <a class="plate no-print only-enro-link" href="/report" style="text-decoration:none;padding:8px 14px">Monthly report</a>
   </div>
 
-  <div class="kpis overview" aria-label="Summary">
-    <div class="kpi"><span>Collected (all months)</span><b id="k-kg">-</b></div>
-    <div class="kpi good"><span>Diversion rate (target 50%*)</span><b id="k-rate">-</b></div>
-    <div class="kpi bad"><span>Puroks needing improvement</span><b id="k-needs">-</b></div>
-    <div class="kpi warn"><span>Open violations</span><b id="k-open">-</b></div>
-  </div>
-  <p class="sub overview" style="font-size:.82rem;margin:-6px 0 14px">Diversion rate = biodegradable + recyclable share of total weight. *The 50% target is this group's assumption; RA 9003 requires LGUs to divert at least 25%.</p>
-
-  <section class="card collector-only" id="my-route">
-    <h2>Today's route <span class="sub" id="route-day"></span></h2>
-    <div id="route-body">Loading...</div>
-  </section>
-
-  <p class="sub" id="sample-note" style="border-left:3px solid var(--bad);padding-left:8px">Sample data for demonstration only. The collection and violation figures are made up and do not describe the real barangays.</p>
-
-  <section class="card overview">
-    <h2>Compliance by barangay</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Barangay</th><th>Puroks</th><th>Total kg</th><th>Diversion</th><th class="barcell"></th><th>Violations</th><th>Status</th></tr></thead>
-      <tbody id="rollup"><tr><td colspan="7">Loading...</td></tr></tbody>
-    </table></div>
-  </section>
-
-  <section class="card overview">
-    <h2>Compliance by purok</h2>
-    <div class="grid" style="margin-bottom:10px">
-      <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
-      <div><label for="f-status">Show</label>
-        <select id="f-status"><option value="">All puroks</option><option value="needs improvement">Needs improvement only</option></select></div>
-    </div>
-    <div class="scroll"><table>
-      <thead><tr><th>Barangay</th><th>Purok</th><th>Total kg</th><th>Diversion</th><th class="barcell"></th><th>Violations</th><th>Status</th></tr></thead>
-      <tbody id="summary"><tr><td colspan="7">Loading...</td></tr></tbody>
-    </table></div>
-  </section>
-
-  <section class="card" id="weather-card">
-    <h2>Weather this week <span id="wx-place" class="sub"></span></h2>
+  <!-- Collector: weather on top, then today's route, then shortcuts. -->
+  <section class="card only-collector wx-card-top" id="weather-card">
+    <h2>Weather <span id="wx-place" class="sub"></span>
+      <span class="qtip" data-tip="Forecast for Lingayen from Open-Meteo. Rain makes waste heavier, so plan wet pickups early."></span></h2>
     <div id="wx-today" class="wx-today" hidden></div>
     <div id="wx" class="wx"><span class="sub">Loading...</span></div>
     <p id="wx-note" class="sub"></p>
   </section>
 
-  <section class="card entry" id="forms-collection">
-    <h2>Add a collection</h2>
-    <div class="grid">
-      <div><label for="c-date">Date</label><input id="c-date" type="date"></div>
-      <div><label for="c-barangay">Barangay</label><select id="c-barangay"></select></div>
-      <div><label for="c-purok">Purok</label><select id="c-purok"></select></div>
-      <div><label for="c-type">Waste type</label>
-        <select id="c-type"><option>biodegradable</option><option>recyclable</option>
-        <option>residual</option><option>special</option></select></div>
-      <div><label for="c-kg">Weight (kg)</label><input id="c-kg" type="number" step="0.1" min="0"></div>
-    </div>
-    <button id="c-save">Save collection</button>
-    <div class="msg" id="c-msg"></div>
+  <section class="card only-collector" id="my-route">
+    <h2>Today's route <span class="sub" id="route-day"></span></h2>
+    <p class="sub" id="my-area" style="margin:-4px 0 8px"></p>
+    <div id="route-body">Loading...</div>
   </section>
 
-  <section class="card entry" id="forms-violation">
-    <h2>Log a segregation violation</h2>
-    <div class="grid">
-      <div><label for="v-date">Date</label><input id="v-date" type="date"></div>
-      <div><label for="v-barangay">Barangay</label><select id="v-barangay"></select></div>
-      <div><label for="v-purok">Purok</label><select id="v-purok"></select></div>
-      <div><label for="v-type">Violation</label><input id="v-type" placeholder="Mixed waste"></div>
-      <div><label for="v-desc">Notes</label><input id="v-desc"></div>
-    </div>
-    <button id="v-save">Save violation</button>
-    <div class="msg" id="v-msg"></div>
-  </section>
+  <div class="quick only-collector">
+    <a href="/collections#add"><span>&#128230;</span>Add a collection</a>
+    <a href="/violations#add"><span>&#9888;&#65039;</span>Log a violation</a>
+    <a href="/routes"><span><img src="/static/garbage-truck.svg" alt="" style="height:1.6rem;vertical-align:middle"></span>My routes and map</a>
+    <a href="/contacts"><span>&#128222;</span>Contacts</a>
+  </div>
 
-  <section class="card officer-only" id="forms-purok">
-    <h2>Add a purok</h2>
-    <p class="sub" style="margin-bottom:8px">Puroks belong to a barangay. Add one before collections can be logged for it.</p>
-    <div class="grid">
-      <div><label for="p-barangay">Barangay</label><select id="p-barangay"></select></div>
-      <div><label for="p-name">Purok name</label><input id="p-name" placeholder="Purok 9" maxlength="40"></div>
-    </div>
-    <button id="p-save">Add purok</button>
-    <div class="msg" id="p-msg" role="status"></div>
-    <h2 style="margin-top:16px">Rename a purok</h2>
-    <p class="sub" style="margin-bottom:8px">Old records keep pointing at the purok, so renaming is safe. Example: "Purok 3 (Mayor Street Area)".</p>
-    <div class="grid">
-      <div><label for="rn-barangay">Barangay</label><select id="rn-barangay"></select></div>
-      <div><label for="rn-purok">Purok</label><select id="rn-purok"></select></div>
-      <div><label for="rn-name">New name</label><input id="rn-name" maxlength="40"></div>
-    </div>
-    <button id="rn-save">Rename purok</button>
-    <div class="msg" id="rn-msg" role="status"></div>
-  </section>
+  <!-- Officer and ENRO: the numbers. -->
+  <div class="toolbar only-staff month-bar">
+    <div><label for="f-month">Month</label><select id="f-month"><option value="">All months</option></select></div>
+  </div>
+  <p class="sub only-staff" id="month-note" style="margin:8px 0 0;font-size:.88rem"></p>
+  <div class="kpis only-staff" aria-label="Summary">
+    <div class="kpi"><span>Barangays covered
+      <span class="qtip" data-tip="Barangays of Lingayen that have puroks in the system, out of all 32."></span></span><b id="k-brgy">-</b></div>
+    <div class="kpi"><span id="k-kg-label">Collected</span><b id="k-kg">-</b></div>
+    <div class="kpi good"><span>Diversion rate (target 50%*)
+      <span class="qtip" data-tip="Diversion rate = biodegradable + recyclable share of total weight. *The 50% target is this group's assumption; RA 9003 requires LGUs to divert at least 25%."></span></span><b id="k-rate">-</b></div>
+    <div class="kpi bad"><span><span id="k-needs-label">Puroks needing improvement</span>
+      <span class="qtip" data-tip="Puroks whose diversion rate is below 50% for the month you picked (or overall for All months). A purok can do well one month and badly the next, so this number changes with the month. Only puroks with collections in that period are counted."></span></span><b id="k-needs">-</b></div>
+    <div class="kpi warn"><span id="k-open-label">Open violations</span><b id="k-open">-</b></div>
+  </div>
 
-  <section class="card">
-    <h2>Recent collections</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Date</th><th>Area</th><th>Type</th><th>kg</th><th class="actcol">Actions</th></tr></thead>
-      <tbody id="recent"></tbody>
-    </table></div>
-    <div class="msg" id="t-msg" role="status"></div>
-  </section>
-
-  <section class="card">
-    <h2>Recent violations</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Date</th><th>Area</th><th>Violation</th><th class="hm">Notes</th><th>Status</th><th class="actcol">Actions</th></tr></thead>
-      <tbody id="viol"></tbody>
+  <section class="card only-staff">
+    <h2>Compliance by barangay
+      <span class="qtip" data-tip="Every barangay that has puroks is listed, even before its first collection. Tick the box to also list the barangays of Lingayen that have no puroks yet. Click a column heading to sort."></span></h2>
+    <label class="check"><input type="checkbox" id="show-all"> Also show barangays without puroks</label>
+    <div class="scroll"><table id="t-rollup">
+      <thead><tr><th>Barangay</th><th>Puroks</th><th>Total kg</th><th>Diversion</th><th class="barcell nosort"></th><th>Violations</th><th>Status</th></tr></thead>
+      <tbody id="rollup"><tr><td colspan="7">Loading...</td></tr></tbody>
     </table></div>
   </section>
+
+  <section class="card only-staff">
+    <h2>Compliance by purok</h2>
+    <div class="toolbar">
+      <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
+      <div><label for="f-status">Status</label>
+        <select id="f-status"><option value="">All</option><option value="compliant">Compliant</option><option value="needs improvement">Needs improvement</option></select></div>
+    </div>
+    <div class="scroll"><table id="t-summary">
+      <thead><tr><th>Barangay</th><th>Purok</th><th>Total kg</th><th>Diversion</th><th class="barcell nosort"></th><th>Violations</th><th>Status</th></tr></thead>
+      <tbody id="summary"><tr><td colspan="7">Loading...</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <p class="sub" style="border-left:3px solid var(--bad);padding-left:8px;font-size:.85rem">Sample data for demonstration only. The collection and violation figures are made up and do not describe the real barangays.</p>
 </main>
 
-<dialog id="dlg-c">
-  <h2>Edit collection</h2>
-  <label for="ec-date">Date</label><input id="ec-date" type="date">
-  <label for="ec-barangay">Barangay</label><select id="ec-barangay"></select>
-  <label for="ec-purok">Purok</label><select id="ec-purok"></select>
-  <label for="ec-type">Waste type</label>
-  <select id="ec-type"><option>biodegradable</option><option>recyclable</option><option>residual</option><option>special</option></select>
-  <label for="ec-kg">Weight (kg)</label><input id="ec-kg" type="number" step="0.1" min="0">
-  <div class="msg err" id="ec-msg"></div>
-  <div class="row"><button id="ec-save" style="background:var(--good);color:#fff;border:0;font-weight:600">Save changes</button><button id="ec-cancel">Cancel</button></div>
-</dialog>
-
-<dialog id="dlg-v">
-  <h2>Edit violation</h2>
-  <label for="ev-date">Date</label><input id="ev-date" type="date">
-  <label for="ev-barangay">Barangay</label><select id="ev-barangay"></select>
-  <label for="ev-purok">Purok</label><select id="ev-purok"></select>
-  <label for="ev-type">Violation</label><input id="ev-type">
-  <label for="ev-desc">Notes</label><input id="ev-desc">
-  <label class="chk"><input id="ev-resolved" type="checkbox"> Resolved</label>
-  <div class="msg err" id="ev-msg"></div>
-  <div class="row"><button id="ev-save" style="background:var(--good);color:#fff;border:0;font-weight:600">Save changes</button><button id="ev-cancel">Cancel</button></div>
-</dialog>
-
+<script src="/static/weather.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
-
-function esc(text) {
-  const d = document.createElement("div");
-  d.textContent = String(text);
-  return d.innerHTML;
-}
-
-async function getJSON(url) {
-  const res = await fetch(url);
-  if (res.status === 401) { window.location = "/login"; return []; }
-  return res.json();
-}
-
-async function sendJSON(url, body) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-                                 body: JSON.stringify(body) });
-  return { ok: res.ok, data: await res.json() };
-}
-
-let PUROKS = [], ALL_BARANGAYS = [];
-
-function barangaysWithPuroks() { return [...new Set(PUROKS.map((p) => p.barangay))].sort(); }
-
-// Fill a barangay dropdown and the purok dropdown that depends on it.
-function linkAreaSelects(bId, pId, chosenBarangay, chosenPurok) {
-  const b = $(bId), p = $(pId);
-  b.innerHTML = barangaysWithPuroks().map((n) => `<option>${esc(n)}</option>`).join("");
-  if (chosenBarangay) b.value = chosenBarangay;
-  const fillPuroks = (pick) => {
-    p.innerHTML = PUROKS.filter((x) => x.barangay === b.value).map((x) => `<option>${esc(x.name)}</option>`).join("");
-    if (pick) p.value = pick;
-  };
-  b.onchange = () => fillPuroks();
-  fillPuroks(chosenPurok);
-}
-
-async function loadAreas() {
-  [PUROKS, ALL_BARANGAYS] = await Promise.all([getJSON("/api/puroks"), getJSON("/api/barangays")]);
-  linkAreaSelects("c-barangay", "c-purok");
-  linkAreaSelects("v-barangay", "v-purok");
-  linkAreaSelects("rn-barangay", "rn-purok");
-  $("p-barangay").innerHTML = ALL_BARANGAYS.map((x) => `<option>${esc(x.name)}</option>`).join("");
-  $("f-barangay").innerHTML = '<option value="">All barangays</option>' +
-    barangaysWithPuroks().map((n) => `<option>${esc(n)}</option>`).join("");
-}
-
-let ME = null, collectionRows = [], violationRows = [];
-
-function actionCells(kind, id) {
-  return `<td class="actcol"><button class="small" data-edit-${kind}="${id}">Edit</button>
-          <button class="small danger" data-del-${kind}="${id}">Delete</button></td>`;
-}
-
-async function sendMethod(method, url, body) {
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" },
-                                 body: body ? JSON.stringify(body) : undefined });
-  return { ok: res.ok, data: await res.json() };
-}
-
+const ROLE = "{{ session.get('role', '') }}";
 let summaryRows = [];
 
 function drawSummary() {
@@ -286,11 +131,13 @@ function drawSummary() {
     : '<tr><td colspan="7">No puroks match.</td></tr>';
 }
 
-async function refresh() {
-  const [summary, recent, violations] = await Promise.all([
-    getJSON("/api/summary"), getJSON("/api/collections?limit=10"), getJSON("/api/violations")]);
-  collectionRows = recent; violationRows = violations.slice(0, 10); summaryRows = summary;
-
+async function loadSummary() {
+  const month = $("f-month").value, label = month ? $("f-month").selectedOptions[0].textContent : "all months";
+  const [summary, allViolations] = await Promise.all([getJSON("/api/summary" + (month ? "?month=" + month : "")), getJSON("/api/violations")]);
+  const violations = month ? allViolations.filter((v) => v.recorded_on.startsWith(month)) : allViolations;
+  $("month-note").textContent = month ? "The cards and tables below show " + label + " only."
+                                       : "The cards and tables below show all months together.";
+  summaryRows = summary;
   // One row per barangay, built from the purok rows (same rule as the pipeline's Process stage).
   const byB = {};
   summary.forEach((r) => {
@@ -302,195 +149,102 @@ async function refresh() {
     const rate = x.total ? Math.round(1000 * x.diverted / x.total) / 10 : 0;
     return { ...x, rate, status: rate >= 50 ? "compliant" : "needs improvement" };
   });
-  $("rollup").innerHTML = rollup.length ? rollup.map((x) =>
-    `<tr><td>${esc(x.barangay)}</td><td>${esc(x.puroks)}</td><td>${esc(Math.round(x.total * 10) / 10)}</td><td>${esc(x.rate)}%</td>
-     <td class="barcell"><div class="bar"><span style="width:${Math.min(x.rate, 100)}%"></span></div></td>
-     <td>${esc(x.violations)}</td>
-     <td><span class="pill ${x.status === "compliant" ? "ok" : "bad"}">${esc(x.status)}</span></td></tr>`).join("")
-    : '<tr><td colspan="7">No data yet. Add a collection below.</td></tr>';
+  ROLLUP = rollup;
+  drawRollup();
+  $("f-barangay").innerHTML = '<option value="">All barangays</option>' +
+    [...new Set(summary.map((r) => r.barangay))].sort().map((n) => `<option>${esc(n)}</option>`).join("");
   drawSummary();
-
   const kg = summary.reduce((a, r) => a + r.total_kg, 0);
   const div = summary.reduce((a, r) => a + (r.by_type.biodegradable || 0) + (r.by_type.recyclable || 0), 0);
   $("k-kg").textContent = Math.round(kg).toLocaleString() + " kg";
   $("k-rate").textContent = (kg ? Math.round(1000 * div / kg) / 10 : 0) + "%";
   $("k-needs").textContent = summary.filter((r) => r.status !== "compliant").length + " of " + summary.length;
   $("k-open").textContent = violations.filter((v) => !v.resolved).length;
-
-  $("recent").innerHTML = collectionRows.map((r) =>
-    `<tr><td>${esc(r.collected_on)}</td><td>${esc(r.barangay)}<br><small>${esc(r.purok)}</small></td><td>${esc(r.waste_type)}</td><td>${esc(r.weight_kg)}</td>${actionCells("c", r.id)}</tr>`).join("")
-    || '<tr><td colspan="5">No collections yet.</td></tr>';
-  $("viol").innerHTML = violationRows.map((v) =>
-    `<tr><td>${esc(v.recorded_on)}</td><td>${esc(v.barangay)}<br><small>${esc(v.purok)}</small></td><td>${esc(v.violation_type)}</td><td class="hm">${esc(v.description || "")}</td>
-     <td>${v.resolved ? "resolved" : "open"}</td>${actionCells("v", v.id)}</tr>`).join("")
-    || '<tr><td colspan="6">No violations logged.</td></tr>';
 }
 
-$("f-barangay").addEventListener("change", drawSummary);
-$("f-status").addEventListener("change", drawSummary);
-
-document.addEventListener("click", async (ev) => {
-  const d = ev.target.dataset;
-  if (d.editC) {
-    const r = collectionRows.find((x) => x.id === Number(d.editC));
-    $("ec-date").value = r.collected_on; linkAreaSelects("ec-barangay", "ec-purok", r.barangay, r.purok); $("ec-type").value = r.waste_type;
-    $("ec-kg").value = r.weight_kg; $("ec-msg").textContent = ""; $("dlg-c").dataset.id = r.id; $("dlg-c").showModal();
-  } else if (d.delC) {
-    if (!confirm("Delete this collection record? This cannot be undone.")) return;
-    const res = await sendMethod("DELETE", "/api/collections/" + d.delC);
-    report($("t-msg"), res, "Collection deleted."); if (res.ok) refresh();
-  } else if (d.editV) {
-    const v = violationRows.find((x) => x.id === Number(d.editV));
-    $("ev-date").value = v.recorded_on; linkAreaSelects("ev-barangay", "ev-purok", v.barangay, v.purok); $("ev-type").value = v.violation_type;
-    $("ev-desc").value = v.description || ""; $("ev-resolved").checked = !!v.resolved; $("ev-msg").textContent = "";
-    $("dlg-v").dataset.id = v.id; $("dlg-v").showModal();
-  } else if (d.delV) {
-    if (!confirm("Delete this violation? This cannot be undone.")) return;
-    const res = await sendMethod("DELETE", "/api/violations/" + d.delV);
-    report($("t-msg"), res, "Violation deleted."); if (res.ok) refresh();
-  }
-});
-
-$("ec-cancel").addEventListener("click", () => $("dlg-c").close());
-$("ev-cancel").addEventListener("click", () => $("dlg-v").close());
-
-$("ec-save").addEventListener("click", async () => {
-  const res = await sendMethod("PUT", "/api/collections/" + $("dlg-c").dataset.id, {
-    date: $("ec-date").value, barangay: $("ec-barangay").value, purok: $("ec-purok").value, waste_type: $("ec-type").value, weight_kg: $("ec-kg").value });
-  if (!res.ok) { $("ec-msg").textContent = res.data.error; return; }
-  $("dlg-c").close(); report($("t-msg"), res, "Collection updated."); refresh();
-});
-
-$("ev-save").addEventListener("click", async () => {
-  const res = await sendMethod("PUT", "/api/violations/" + $("dlg-v").dataset.id, {
-    recorded_on: $("ev-date").value, barangay: $("ev-barangay").value, purok: $("ev-purok").value, violation_type: $("ev-type").value,
-    description: $("ev-desc").value, resolved: $("ev-resolved").checked });
-  if (!res.ok) { $("ev-msg").textContent = res.data.error; return; }
-  $("dlg-v").close(); report($("t-msg"), res, "Violation updated."); refresh();
-});
-
-const RAIN_MM_WARNING = 5;
-const WX_CODES = {0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Light drizzle",53:"Drizzle",
-  55:"Heavy drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",80:"Rain showers",81:"Rain showers",82:"Heavy showers",
-  95:"Thunderstorm",96:"Thunderstorm",99:"Thunderstorm"};
-
-// Plan B: ask Open-Meteo straight from the visitor's browser. The server's own request can be refused
-// (HTTP 429) because Render shares its outgoing address with many apps, but each visitor has their own.
-async function weatherFromBrowser() {
-  const url = "https://api.open-meteo.com/v1/forecast?latitude=16.0214&longitude=120.2316&timezone=Asia%2FManila&forecast_days=7"
-    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum";
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 5000);
-  try {
-    const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const d = (await res.json()).daily;
-    return { available: true, place: "Lingayen, Pangasinan", stale: false, viaBrowser: true,
-      days: d.time.map((date, i) => ({ date, summary: WX_CODES[d.weather_code[i]] || "Mixed",
-        high_c: d.temperature_2m_max[i], low_c: d.temperature_2m_min[i],
-        rain_mm: d.precipitation_sum[i] || 0, rainy: (d.precipitation_sum[i] || 0) >= RAIN_MM_WARNING })) };
-  } finally { clearTimeout(timer); }
+let ROLLUP = [], ALL_B = [];
+function drawRollup() {
+  // Barangays that have puroks are always listed (even before their first collection);
+  // the box adds the other barangays of Lingayen that have no puroks yet.
+  const extra = ALL_B.filter((b) => !ROLLUP.some((x) => x.barangay === b.name) && (b.puroks > 0 || $("show-all").checked))
+    .map((b) => ({ barangay: b.name, puroks: b.puroks, empty: true }));
+  const rollup = ROLLUP.concat(extra);
+  $("rollup").innerHTML = rollup.length ? rollup.map((x) => x.empty
+    ? `<tr class="muted-row"><td>${esc(x.barangay)}</td><td>${esc(x.puroks)}</td><td>-</td><td>-</td><td class="barcell"></td><td>-</td><td><span class="pill muted">no data yet</span></td></tr>`
+    : `<tr><td>${esc(x.barangay)}</td><td>${esc(x.puroks)}</td><td>${esc(Math.round(x.total * 10) / 10)}</td><td>${esc(x.rate)}%</td>
+     <td class="barcell"><div class="bar"><span style="width:${Math.min(x.rate, 100)}%"></span></div></td>
+     <td>${esc(x.violations)}</td>
+     <td><span class="pill ${x.status === "compliant" ? "ok" : "bad"}">${esc(x.status)}</span></td></tr>`).join("")
+    : '<tr><td colspan="7">No data yet. Add a collection first.</td></tr>';
 }
-
-const WX_ICON = (s) => /thunder/i.test(s) ? "\u26C8\uFE0F" : /rain|shower|drizzle/i.test(s) ? "\uD83C\uDF27\uFE0F" : /fog/i.test(s) ? "\uD83C\uDF2B\uFE0F"
-  : /^cloudy/i.test(s) ? "\u2601\uFE0F" : /partly/i.test(s) ? "\u26C5" : /mostly clear/i.test(s) ? "\uD83C\uDF24\uFE0F" : "\u2600\uFE0F";
-let MY_DAYS = new Set();
-
-function showWeather(w) {
-  if (!w.available) {
-    $("wx").innerHTML = ""; $("wx-today").hidden = true;
-    $("wx-note").textContent = w.message || "Weather is not available right now. The rest of the system is not affected.";
-    return;
-  }
-  $("wx-place").textContent = "(" + w.place + ")";
-  const dayName = (d) => new Date(d.date + "T00:00").toLocaleDateString("en-PH", { weekday: "short" });
-  const t = w.days[0];
-  $("wx-today").hidden = false;
-  $("wx-today").className = "wx-today" + (t.rainy ? " wet" : "");
-  $("wx-today").innerHTML = `<span class="big">${WX_ICON(t.summary)}</span>
-    <div><div class="temp">${esc(Math.round(t.high_c))}&deg;C</div><small>Today: ${esc(t.summary)}, low ${esc(Math.round(t.low_c))}&deg;C</small></div>
-    <div class="tip"><b>${t.rainy ? "Expect wet waste today" : "Good day for collection"}</b>
-      ${t.rainy ? "Rain " + esc(t.rain_mm) + " mm: bring a raincoat, load biodegradables first, and keep recyclables covered."
-                : "No heavy rain expected (" + esc(t.rain_mm) + " mm). Bring water and start early before the heat."}</div>`;
-  $("wx").innerHTML = w.days.slice(1).map((d) =>
-    `<div class="${d.rainy ? "rain " : ""}${MY_DAYS.has(dayName(d)) ? "mine" : ""}"><b>${esc(dayName(d))} ${esc(new Date(d.date + "T00:00").getDate())}</b>
-     <span class="ico">${WX_ICON(d.summary)}</span>${esc(Math.round(d.high_c))}&deg; <small>${esc(Math.round(d.low_c))}&deg; &middot; ${esc(d.rain_mm)} mm</small></div>`).join("");
-  const wet = w.days.filter((d) => d.rainy).length;
-  $("wx-note").textContent = (MY_DAYS.size ? "Green underline = a day you have a route. " : "")
-    + (wet ? wet + " wet day(s) this week: schedule biodegradable pickups early, wet waste is heavier. " : "No heavy rain expected this week. ")
-    + (w.stale ? "Showing the last saved forecast. " : "") + (w.viaBrowser ? "Loaded directly from Open-Meteo." : "");
-}
-
-async function loadWeather() {
-  let w;
-  try { w = await getJSON("/api/weather"); } catch (e) { w = { available: false }; }
-  if (!w.available) {
-    try { w = await weatherFromBrowser(); } catch (e) { /* keep the friendly message */ }
-  }
-  showWeather(w);
-}
-
-function report(el, result, okText) {
-  el.className = "msg " + (result.ok ? "ok" : "err");
-  el.textContent = result.ok ? okText : result.data.error;
-}
-
-$("c-save").addEventListener("click", async () => {
-  const result = await sendJSON("/api/collections", {
-    date: $("c-date").value, barangay: $("c-barangay").value, purok: $("c-purok").value,
-    waste_type: $("c-type").value, weight_kg: $("c-kg").value });
-  report($("c-msg"), result, "Collection saved.");
-  if (result.ok) refresh();
-});
-
-$("v-save").addEventListener("click", async () => {
-  const result = await sendJSON("/api/violations", {
-    recorded_on: $("v-date").value, barangay: $("v-barangay").value, purok: $("v-purok").value,
-    violation_type: $("v-type").value, description: $("v-desc").value });
-  report($("v-msg"), result, "Violation saved.");
-  if (result.ok) refresh();
-});
-
-$("p-save").addEventListener("click", async () => {
-  const result = await sendJSON("/api/puroks", { barangay: $("p-barangay").value, name: $("p-name").value });
-  report($("p-msg"), result, "Purok added.");
-  if (result.ok) { $("p-name").value = ""; await loadAreas(); refresh(); }
-});
-
-$("rn-save").addEventListener("click", async () => {
-  const hit = PUROKS.find((x) => x.barangay === $("rn-barangay").value && x.name === $("rn-purok").value);
-  if (!hit) { report($("rn-msg"), { ok: false, data: { error: "choose a purok first" } }); return; }
-  const res = await fetch("/api/puroks/" + hit.id, { method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: $("rn-name").value }) });
-  const data = await res.json().catch(() => ({ error: "request failed" }));
-  report($("rn-msg"), { ok: res.ok, data }, "Purok renamed.");
-  if (res.ok) { $("rn-name").value = ""; await loadAreas(); refresh(); }
-});
-
-const ROLE_LABEL = { officer: "Barangay environment officer", collector: "Garbage collector", enro: "Municipal ENRO" };
 
 async function loadMyRoute() {
   const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
   $("route-day").textContent = "(" + day + ")";
-  const res = await fetch("/api/routes?mine=1");
-  const rows = res.ok ? await res.json() : [];
+  const [rows, me] = await Promise.all([getJSON("/api/routes?mine=1"), getJSON("/api/me")]);
+  if (me.area && me.area.length) $("my-area").textContent = "Your area: " + me.area.join(", ");
   MY_DAYS = new Set(rows.map((r) => r.day));
   const today = rows.filter((r) => r.day === day);
   $("route-body").innerHTML = today.length
-    ? today.map((r) => `<p><span class="plate">${esc(r.name)}</span> ${esc(r.time)} &middot; ${esc(r.barangay)}, ${esc(r.purok)}<br><small>Stops: ${esc(r.stops || "none listed")}</small></p>`).join("")
-    : `<p class="sub">No route assigned to you today.${rows.length ? " Your next ones are on the <a href=\"/routes\">Routes</a> page." : ""}</p>`;
+    ? today.map((r) => `<div class="today-route${r.done_today ? " done" : ""}">
+        <p><span class="plate">${esc(r.name)}</span> <b>${esc(r.time)}</b> &middot; ${esc(r.barangay)}, ${esc(r.purok)}<br><small>Stops: ${esc(r.stops || "none listed")}</small></p>
+        ${r.done_today
+          ? `<p class="done-line">&#10003; Done at ${esc(r.done_today)} <button class="small" data-undo="${r.id}">Undo</button></p>
+             <p class="sub" style="margin:0">Saved in <a href="/collections">My collections</a>.</p>`
+          : `<button class="done-btn" data-open="${r.id}">&#10003; Mark as done</button>
+             <div class="finish" id="finish-${r.id}" hidden>
+               <b>How many kilos did you collect?</b> <span class="sub">Leave a box empty if none.</span>
+               <div class="finish-grid">
+                 ${["biodegradable", "recyclable", "residual", "special"].map((k) =>
+                   `<label>${k}<input type="number" min="0" step="0.1" inputmode="decimal" data-kg="${k}"></label>`).join("")}
+               </div>
+               <button class="done-btn" data-done="${r.id}">Save and mark as done</button>
+               <button class="small" data-close="${r.id}">Cancel</button>
+               <div class="msg err" id="finish-msg-${r.id}"></div>
+             </div>`}
+      </div>`).join("")
+      + '<a href="/routes">Open the map</a>'
+    : `<p class="sub">No route assigned to you today.${rows.length ? " Your other days are on the <a href=\"/routes\">My routes</a> page." : ""}</p>`;
 }
 
+// "Mark as done": the collector enters the kilos per waste type; they are saved as collections
+// and the route is marked finished in one step.
+document.addEventListener("click", async (ev) => {
+  const d = ev.target.dataset;
+  if (d.open) { $("finish-" + d.open).hidden = false; ev.target.hidden = true; return; }
+  if (d.close) { $("finish-" + d.close).hidden = true; document.querySelector(`[data-open="${d.close}"]`).hidden = false; return; }
+  if (d.undo) {
+    if (!confirm("Undo 'done' for this route? The kilos you saved with it are removed too, so you can enter them again.")) return;
+    await sendMethod("DELETE", "/api/routes/" + d.undo + "/done"); loadMyRoute(); return;
+  }
+  if (!d.done) return;
+  const box = $("finish-" + d.done), weights = {};
+  box.querySelectorAll("[data-kg]").forEach((i) => { if (i.value !== "") weights[i.dataset.kg] = i.value; });
+  if (!Object.keys(weights).length && !confirm("No kilos entered. Mark the route done without a collection?")) return;
+  ev.target.disabled = true;
+  const res = await sendMethod("POST", "/api/routes/" + d.done + "/done", { weights });
+  if (!res.ok) { $("finish-msg-" + d.done).textContent = res.data.error; ev.target.disabled = false; return; }
+  loadMyRoute();
+});
+
 async function init() {
-  const res = await fetch("/api/me");
-  if (!res.ok) { window.location = "/login"; return; }
-  const me = await res.json();
-  ME = me;
-    if (me.role === "officer") { document.body.classList.add("officer"); }
-  if (me.role === "collector") await loadMyRoute();
-  await loadAreas();
-  refresh();
-  loadWeather();
+  if (ROLE === "collector") {
+    await loadMyRoute();
+    loadWeather("");
+  } else {
+    $("f-barangay").addEventListener("change", drawSummary);
+    $("f-status").addEventListener("change", drawSummary);
+    ALL_B = await getJSON("/api/barangays");
+    $("k-brgy").textContent = ALL_B.filter((b) => b.puroks > 0).length + " of " + ALL_B.length;
+    $("show-all").addEventListener("change", drawRollup);
+    // Month picker: the months that have collections, newest first.
+    const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    (await getJSON("/api/reports/months")).forEach((m) => $("f-month").insertAdjacentHTML("beforeend",
+      `<option value="${m}">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`));
+    $("f-month").addEventListener("change", loadSummary);
+    await loadSummary();
+    enableSort($("t-rollup")); enableSort($("t-summary"));
+  }
 }
 init();
 </script>

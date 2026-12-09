@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09",
+  "generated": "2026-12-10",
   "prompt": "Make a dashboard for a barangay solid waste collection log with a form to add collections.",
   "contract": [
     {
@@ -102,8 +102,8 @@
     },
     "engineered": {
       "files": 17,
-      "lines": 1459,
-      "tests": 137
+      "lines": 1730,
+      "tests": 181
     }
   },
   "ui": {
@@ -124,14 +124,14 @@
     "engineered": {
       "desktop": {
         "overflow_px": 0,
-        "inputs": 17,
-        "labelled": 17,
+        "inputs": 6,
+        "labelled": 6,
         "viewport_meta": true
       },
       "phone": {
         "overflow_px": 0,
-        "inputs": 17,
-        "labelled": 17,
+        "inputs": 6,
+        "labelled": 6,
         "viewport_meta": true
       }
     }
@@ -140,7 +140,7 @@
     {
       "area": "Code structure",
       "slop": "1 file, 48 lines. Page markup, SQL and request handling are mixed in two functions.",
-      "engineered": "17 Python files, 1459 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
+      "engineered": "17 Python files, 1730 lines, split into pipeline stages, API, login, database and seed modules. Each file has one job."
     },
     {
       "area": "Readability",
@@ -165,7 +165,7 @@
     {
       "area": "Accessibility",
       "slop": "0 of 4 form fields have a label (placeholders only). Text is light grey on white.",
-      "engineered": "17 of 17 form fields have a label. Text colors follow the light or dark setting."
+      "engineered": "6 of 6 form fields have a label. Text colors follow the light or dark setting."
     },
     {
       "area": "Responsiveness",
@@ -180,7 +180,7 @@
     {
       "area": "Tests",
       "slop": "0 tests. Passes 1 of 13 shared checks.",
-      "engineered": "137 unit tests in the project. Passes 13 of 13 shared checks."
+      "engineered": "181 unit tests in the project. Passes 13 of 13 shared checks."
     },
     {
       "area": "Documentation",
