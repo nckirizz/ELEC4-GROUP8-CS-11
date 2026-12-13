@@ -55,7 +55,7 @@
     <label for="month">Month</label>
     <select id="month"></select>
     <button id="print">Print report</button>
-    <button id="csv" class="no-print">&#11015; Download CSV (Excel)</button>
+    <button id="xlsx" class="no-print">&#11015; Download Excel</button>
   </div>
 
   <div id="content"><p class="empty">Loading...</p></div>
@@ -152,21 +152,11 @@ async function showMissing(data) {
   $("content").insertBefore(note, $("content").children[1]);
 }
 
-let REPORT = null;
 async function loadMonth(month) {
   const data = await getJSON("/api/reports/monthly?month=" + encodeURIComponent(month));
-  if (data) { REPORT = data; render(data); }
+  if (data) render(data);
 }
 
-// One row per purok for the chosen month, with kilograms per waste type.
-function reportCSV() {
-  if (!REPORT) return;
-  const types = ["biodegradable", "recyclable", "residual", "special"];
-  downloadCSV("compliance-report-" + REPORT.month,
-    ["Month", "Barangay", "Purok", ...types.map((k) => k + " (kg)"), "Total (kg)", "Diversion rate (%)", "Violations", "Status"],
-    REPORT.puroks.map((p) => [REPORT.month, p.barangay, p.purok, ...types.map((k) => (p.by_type || {})[k] || 0),
-                              p.total_kg, p.diversion_rate, p.violations, p.status]), false);
-}
 
 async function init() {
   const me = await getJSON("/api/me");
@@ -178,7 +168,8 @@ async function init() {
   $("month").innerHTML = months.map((m) => `<option value="${esc(m)}">${esc(monthLabel(m))}</option>`).join("");
   $("month").addEventListener("change", () => loadMonth($("month").value));
   $("print").addEventListener("click", () => window.print());
-  $("csv").addEventListener("click", reportCSV);
+  // Summary, Barangays, Puroks and Violations-by-type sheets for the chosen month.
+  $("xlsx").addEventListener("click", () => { window.location = "/api/reports/monthly.xlsx?month=" + encodeURIComponent($("month").value); });
   loadMonth(months[0]);
 }
 init();

@@ -36,7 +36,7 @@
 
   <section class="card">
     <h2>{{ "Violations in my puroks" if session.get("role") == "collector" else "All violations" }} <span class="sub" id="count"></span>
-      <button type="button" class="small csv-btn" id="csv">&#11015; Download CSV (Excel)</button></h2>
+      <button type="button" class="small csv-btn" id="xlsx">&#11015; Download Excel</button></h2>
     <div class="toolbar">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
       <div><label for="f-status">Status</label>
@@ -108,9 +108,12 @@ $("ev-save").onclick = async () => {
   $("dlg").close(); report($("t-msg"), res, "Violation updated."); load();
 };
 
-$("csv").addEventListener("click", () => downloadCSV("violations",
-  ["Date", "Barangay", "Purok", "Violation", "Notes", "Status"],
-  SHOWN.map((x) => [x.recorded_on, x.barangay, x.purok, x.violation_type, x.description || "", x.resolved ? "resolved" : "open"])));
+$("xlsx").addEventListener("click", () => {
+  const q = new URLSearchParams();
+  if ($("f-barangay").value) q.set("barangay", $("f-barangay").value);
+  if ($("f-status").value) q.set("status", $("f-status").value);
+  window.location = "/api/violations.xlsx?" + q;
+});
 
 (async () => {
   await loadAreas({{ 'true' if session.get('role') == 'collector' else 'false' }});

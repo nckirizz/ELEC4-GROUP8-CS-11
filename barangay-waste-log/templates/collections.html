@@ -38,7 +38,7 @@
 
   <section class="card">
     <h2>{{ "My collections" if session.get("role") == "collector" else "All collections" }} <span class="sub" id="count"></span>
-      <button type="button" class="small csv-btn" id="csv">&#11015; Download CSV (Excel)</button></h2>
+      <button type="button" class="small csv-btn" id="xlsx">&#11015; Download Excel</button></h2>
     <div class="toolbar">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
       <div><label for="f-purok">Purok</label><select id="f-purok"><option value="">All puroks</option></select></div>
@@ -130,10 +130,12 @@ $("ec-save").onclick = async () => {
   $("dlg").close(); report($("t-msg"), res, "Collection updated."); load();
 };
 
-// Download exactly what the filters show.
-$("csv").addEventListener("click", () => downloadCSV("collections",
-  ["Date", "Barangay", "Purok", "Waste type", "Weight (kg)"],
-  ROWS.map((r) => [r.collected_on, r.barangay, r.purok, r.waste_type, r.weight_kg])));
+// Download exactly what the filters show, as a formatted Excel file made on the server.
+$("xlsx").addEventListener("click", () => {
+  const q = new URLSearchParams();
+  [["barangay", "f-barangay"], ["purok", "f-purok"], ["waste_type", "f-type"], ["month", "f-month"]].forEach(([k, id]) => { if ($(id).value) q.set(k, $(id).value); });
+  window.location = "/api/collections.xlsx?" + q;
+});
 
 (async () => {
   await loadAreas({{ 'true' if session.get('role') == 'collector' else 'false' }});
