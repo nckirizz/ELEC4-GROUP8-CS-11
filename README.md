@@ -1,6 +1,6 @@
 # EcoTrack: Barangay Waste Log (CS-11)
 
-![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-186%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
+![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-191%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
 
 **Solid Waste Collection Log and Segregation Compliance Report** for the barangays of Lingayen, Pangasinan.
 ELEC 4 (Python) case study, Group 8.
@@ -43,7 +43,7 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - **Collections** page: an add form on top (collectors and officers) with one kilo box per waste type, so one pickup with several waste types is saved in one go (one record per type) and every collection below (October and November 2026), with filters (barangay, purok, waste type, month), sorting, and edit/delete for officers. The ENRO sees the list only.
 - **Violations** page: the same layout for segregation violations (log, list, mark resolved).
 - **Missed-route alert** (officer and ENRO dashboard): today's routes that are still not marked done two hours after their start time (Lingayen time), with the collector's phone number; refreshes every 5 minutes.
-- **Download CSV (Excel)** on Collections, Violations and the monthly Report: exactly what the filters show, ready to open in Excel.
+- **Download Excel** on Collections, Violations and the monthly Report: a formatted `.xlsx` made on the server with openpyxl (`services/excel.py`): title block, green header, banded rows, filter arrows, frozen header, real dates, kilos and percentages, a totals row, coloured status words and print setup. It holds exactly what the filters show (collectors get only their own puroks). The report file has Summary, Barangays, Puroks and Violations-by-type sheets.
 - **Draw a route**: on the Routes page an officer clicks "Draw this route" and clicks along the roads on the map (Undo point, Save, Cancel). The line is saved with the route (`routes.path`, a JSON list of points inside Lingayen) and everyone sees it; a route that is not drawn yet shows a sample line in its purok.
 - **Mark as done**: on his home page the collector taps "Mark as done", enters the kilos per waste type, and they are saved as today's collections for that purok (through the same Validate, Clean and Store stages) while the route is marked finished; Undo removes the mark and the kilos saved with that tap (collections typed in on the Collections page stay). The officer's Routes page shows a Today column (done with the time, or not yet) and a line such as "Today (Thu): 3 of 6 routes done".
 - **Collectors work only on their own puroks**: the forms list only the barangays and puroks on the collector's routes, the server refuses anything else (403), and his lists show only those puroks (a collector with no routes yet falls back to his area). Each saved record keeps who logged it.
@@ -94,12 +94,14 @@ blinker==1.9.0
 certifi==2026.10.18
 charset-normalizer==3.5.1
 click==8.5.0
+et_xmlfile==2.0.0
 Flask==3.1.3
 gunicorn==27.0.1
 idna==3.20
 itsdangerous==2.2.0
 Jinja2==3.1.6
 MarkupSafe==3.0.3
+openpyxl==3.1.5
 packaging==26.3
 python-dotenv==1.2.3
 requests==2.34.2
@@ -160,7 +162,7 @@ Run it from the terminal: `python -m pipeline.run data/raw/collections_december.
 | Lists, tuples, dictionaries | `pipeline/process.py`: `process` (dictionary keyed by a tuple), `truck_load` (returns a tuple); `seed.py`: `STREETS` (dictionary of lists) |
 | Functions, modules, sets | One class per stage in the `pipeline/` package; sets in `pipeline/validate.py` (`WASTE_TYPES`), `pipeline/acquire.py` (`REQUIRED_COLUMNS`), `pipeline/clean.py` (`seen`, duplicate check) |
 | Exceptions | `pipeline/exceptions.py` (`WasteLogError`, `DataSourceError`, `ValidationError`); `pipeline/base.py`: `PipelineStage.run` (`try / except / else / finally`) |
-| File input / output | `pipeline/acquire.py`: reads CSV; `pipeline/run.py`: `write_report` writes JSON; `services/weather.py`: logging |
+| File input / output | `pipeline/acquire.py`: reads CSV; `pipeline/run.py`: `write_report` writes JSON; `services/excel.py`: builds the `.xlsx` downloads; `services/weather.py`: logging |
 | Recursion (one justified use) | `pipeline/process.py`: `tree_total`: sums the uneven municipality, barangay and purok tree, used by `/api/reports/monthly` |
 | Classes, objects, constructors, `_protected` and `__private` | `models/collection.py`: `CollectionRecord` (`_notes`, `__checksum`), used in `pipeline/clean.py`; `pipeline/*.py` stage classes |
 | Inheritance and polymorphism | `pipeline/base.py`: `PipelineStage.process` overridden by all five stages; `pipeline/validate.py`: `Rule` and its subclasses override `check()` |
@@ -194,6 +196,8 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | GET | /api/contacts | Name, role and phone of every account (no usernames) | - | `[{"name":"Maria Santos","role":"officer","phone":"0900 000 0001"}]` | any |
 | POST / PUT / DELETE | /api/users[/<id>] | Manage accounts (cannot delete yourself or the last officer) | `username`, `full_name`, `role`, `password`, `phone` (optional, 09XX XXX XXXX), `area` (collectors: list of barangays) | 201 / 200 | officer |
 | PUT | /api/routes/<id>/path | Save the line an officer drew (empty list removes it) | `path`: list of `[lat, lng]`, 2 to 500 points inside Lingayen | `{"id":9,"path":[[16.029,120.2205],...]}` | officer |
+| GET | /api/collections.xlsx, /api/violations.xlsx | Formatted Excel download (same filters as the lists) | - | `.xlsx` file | any (collectors: own puroks) |
+| GET | /api/reports/monthly.xlsx?month= | Monthly report as an Excel workbook (4 sheets) | - | `.xlsx` file | officer, enro |
 | GET | /api/routes/late | Today's routes not done 2 hours after their start | - | `{"day":"Mon","scheduled_today":6,"late":[{"name":"Route 1","collector":"...","minutes_late":45}]}` | officer, enro |
 | POST / DELETE | /api/routes/<id>/done | Mark today's route as finished / undo (route rows also return `done_today`) | `weights`: kg per waste type, saved as collections | 201 `{"route_id":9,"done_on":"2026-12-10","done_at":"07:45"}` | collector (own routes), officer |
 | GET | /api/weather | 7-day forecast (cached) | - | `{"available":true,"days":[...]}` | any |
@@ -280,7 +284,7 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 python -m unittest discover -s tests -v
 ```
 
-186 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+191 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 ![Test results](docs/screenshots/11-tests.png)
 

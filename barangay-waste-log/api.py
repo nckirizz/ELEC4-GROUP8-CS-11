@@ -16,7 +16,7 @@ from pipeline.clean import CleanStage
 from pipeline import process as process_helpers
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
 from pipeline.store import StoreStage
-from services import weather
+from services import excel, weather
 from pipeline.run import run_pipeline
 from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date, today_in_lingayen
 
@@ -191,22 +191,15 @@ def rename_purok(purok_id):
     return jsonify({"id": purok_id, "barangay": row["barangay"], "name": name}), 200
 
 
-@api.get("/collections")
-@login_required
-def list_collections():
-    try:
-        limit = int(request.args.get("limit", 100))
-    except ValueError:
-        return _error("limit must be a whole number", 400)
-    if not 1 <= limit <= 2000:
-        return _error("limit must be between 1 and 2000", 400)
+def _collection_rows(limit):
+    """The collections the current user may see, with the list filters applied.
+    Returns (rows, error message or None)."""
     month = request.args.get("month")
-    if month is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
-        return _error("month must look like 2026-11", 400)
-
+    if month is not None and month != "" and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        return None, "month must look like 2026-11"
     waste_type = request.args.get("waste_type")
-    if waste_type is not None and waste_type not in WASTE_TYPES:
-        return _error("unknown waste_type", 400)
+    if waste_type and waste_type not in WASTE_TYPES:
+        return None, "unknown waste_type"
 
     sql = ("SELECT c.id, c.collected_on, b.name AS barangay, p.name AS purok, c.waste_type, c.weight_kg "
            "FROM collections c JOIN puroks p ON p.id = c.purok_id "
@@ -226,15 +219,27 @@ def list_collections():
         params.append(month)
     with closing(_db()) as conn:
         allowed = _my_purok_ids(conn)                  # a collector sees his own puroks only
-    if allowed is not None:
-        sql += " AND c.purok_id IN (%s)" % (",".join("?" * len(allowed)) or "NULL")
-        params.extend(sorted(allowed))
-    sql += " ORDER BY c.collected_on DESC, c.id DESC LIMIT ?"
-    params.append(limit)
+        if allowed is not None:
+            sql += " AND c.purok_id IN (%s)" % (",".join("?" * len(allowed)) or "NULL")
+            params.extend(sorted(allowed))
+        sql += " ORDER BY c.collected_on DESC, c.id DESC LIMIT ?"
+        params.append(limit)
+        return [dict(r) for r in conn.execute(sql, params).fetchall()], None
 
-    with closing(_db()) as conn:
-        rows = conn.execute(sql, params).fetchall()
-    return jsonify([dict(r) for r in rows]), 200
+
+@api.get("/collections")
+@login_required
+def list_collections():
+    try:
+        limit = int(request.args.get("limit", 100))
+    except ValueError:
+        return _error("limit must be a whole number", 400)
+    if not 1 <= limit <= 2000:
+        return _error("limit must be between 1 and 2000", 400)
+    rows, error = _collection_rows(limit)
+    if error:
+        return _error(error, 400)
+    return jsonify(rows), 200
 
 
 def _my_purok_ids(conn):
@@ -1087,3 +1092,135 @@ def monthly_report():
         "barangays": barangays,
         "violation_types": kinds,
     }), 200
+
+
+# ---- Excel downloads (.xlsx, built with openpyxl in services/excel.py) ----------------------------
+# The same filters and the same "collectors see only their own puroks" rule as the lists on screen.
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
+               "September", "October", "November", "December"]
+
+
+def _month_label(month):
+    return f"{MONTH_NAMES[int(month[5:]) - 1]} {month[:4]}"
+
+
+def _filters_text(pairs):
+    """("Barangay", "Maniboc"), ("Month", "") ... -> 'Filters: Barangay Maniboc' or 'All records'."""
+    used = [f"{label}: {value}" for label, value in pairs if value]
+    return "Filters — " + ", ".join(used) if used else "All records"
+
+
+def _xlsx_response(wb, filename):
+    from flask import Response
+    return Response(excel.to_bytes(wb), mimetype=XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@api.get("/collections.xlsx")
+@login_required
+def collections_xlsx():
+    rows, error = _collection_rows(100000)
+    if error:
+        return _error(error, 400)
+    month = request.args.get("month") or ""
+    wb = excel.workbook()
+    excel.add_sheet(
+        wb, "Collections", "EcoTrack — Collections",
+        _filters_text([("Barangay", request.args.get("barangay")), ("Purok", request.args.get("purok")),
+                       ("Waste type", request.args.get("waste_type")),
+                       ("Month", _month_label(month) if month else "")]) + f" · {len(rows):,} records",
+        ["Date", "Barangay", "Purok", "Waste type", "Weight"],
+        [[r["collected_on"], r["barangay"], r["purok"], r["waste_type"].capitalize(), r["weight_kg"]] for r in rows],
+        ["date", "text", "text", "text", "kg"], totals={4: "sum"})
+    return _xlsx_response(wb, f"EcoTrack-collections-{_today_manila()[0]}.xlsx")
+
+
+@api.get("/violations.xlsx")
+@login_required
+def violations_xlsx():
+    status = request.args.get("status") or ""
+    if status not in ("", "open", "resolved"):
+        return _error("status must be open or resolved", 400)
+    barangay = request.args.get("barangay") or ""
+    with closing(_db()) as conn:
+        allowed = _my_purok_ids(conn)
+        sql = ("SELECT v.recorded_on, b.name AS barangay, p.name AS purok, v.violation_type, v.description, "
+               "v.resolved FROM violations v JOIN puroks p ON p.id = v.purok_id "
+               "JOIN barangays b ON b.id = p.barangay_id WHERE 1 = 1")
+        params = []
+        if allowed is not None:
+            sql += " AND v.purok_id IN (%s)" % (",".join("?" * len(allowed)) or "NULL")
+            params.extend(sorted(allowed))
+        if barangay:
+            sql += " AND b.name = ?"
+            params.append(barangay)
+        if status:
+            sql += " AND v.resolved = ?"
+            params.append(1 if status == "resolved" else 0)
+        rows = conn.execute(sql + " ORDER BY v.recorded_on DESC, v.id DESC", params).fetchall()
+    wb = excel.workbook()
+    excel.add_sheet(
+        wb, "Violations", "EcoTrack — Segregation violations",
+        _filters_text([("Barangay", barangay), ("Status", status)]) + f" · {len(rows):,} records",
+        ["Date", "Barangay", "Purok", "Violation", "Notes", "Status"],
+        [[r["recorded_on"], r["barangay"], r["purok"], r["violation_type"], r["description"] or "",
+          "Resolved" if r["resolved"] else "Open"] for r in rows],
+        ["date", "text", "text", "text", "text", "text"])
+    return _xlsx_response(wb, f"EcoTrack-violations-{_today_manila()[0]}.xlsx")
+
+
+@api.get("/reports/monthly.xlsx")
+@roles_required("officer", "enro")
+def monthly_report_xlsx():
+    """The monthly compliance report as a workbook: Summary, Barangays and Puroks sheets."""
+    response, status = monthly_report()
+    if status != 200:
+        return response, status
+    data = response.get_json()
+    label, totals = _month_label(data["month"]), data["totals"]
+    types = ["biodegradable", "recyclable", "residual", "special"]
+    wb = excel.workbook()
+    excel.add_sheet(
+        wb, "Summary", f"EcoTrack — Monthly compliance report, {label}",
+        f"Diversion target {data['target']}% (group assumption; RA 9003 minimum is 25%)",
+        ["Measure", "Value"],
+        [["Total collected (kg)", totals["total_kg"]],
+         *[[f"{k.capitalize()} (kg)", totals["by_type"].get(k, 0)] for k in types],
+         ["Diversion rate", totals["diversion_rate"] / 100],
+         ["Puroks compliant", f"{totals['compliant_puroks']} of {totals['puroks']}"],
+         ["Segregation violations", totals["violations"]],
+         ["Trucks needed (1,000 kg each)", totals["trucks_needed"]]],
+        ["text", "text"])
+    ws = wb["Summary"]                                 # number formats per row on the 2-column summary
+    for r in range(6, 11):
+        ws.cell(row=r, column=2).number_format = excel.FORMATS["kg"]
+    ws.cell(row=11, column=2).number_format = excel.FORMATS["percent"]
+    for r in (13, 14):
+        ws.cell(row=r, column=2).number_format = excel.FORMATS["int"]
+    for r in range(6, 15):
+        ws.cell(row=r, column=2).alignment = excel.Alignment(horizontal="right")
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 32, 18
+
+    def status_text(s):
+        return "Compliant" if s == "compliant" else "Needs improvement"
+    excel.add_sheet(
+        wb, "Barangays", f"EcoTrack — Compliance per barangay, {label}",
+        f"Compliant when the diversion rate is at least {data['target']}%",
+        ["Barangay", *[k.capitalize() for k in types], "Total", "Diversion rate", "Violations", "Status"],
+        [[b["barangay"], *[b["by_type"].get(k, 0) for k in types], b["total_kg"], b["diversion_rate"] / 100,
+          b["violations"], status_text(b["status"])] for b in data["barangays"]],
+        ["text", "kg", "kg", "kg", "kg", "kg", "percent", "int", "text"], totals={1: "sum", 2: "sum", 3: "sum", 4: "sum", 5: "sum", 7: "sum"})
+    excel.add_sheet(
+        wb, "Puroks", f"EcoTrack — Compliance per purok, {label}",
+        f"Compliant when the diversion rate is at least {data['target']}%",
+        ["Barangay", "Purok", *[k.capitalize() for k in types], "Total", "Diversion rate", "Violations", "Status"],
+        [[p["barangay"], p["purok"], *[p["by_type"].get(k, 0) for k in types], p["total_kg"],
+          p["diversion_rate"] / 100, p["violations"], status_text(p["status"])] for p in data["puroks"]],
+        ["text", "text", "kg", "kg", "kg", "kg", "kg", "percent", "int", "text"],
+        totals={2: "sum", 3: "sum", 4: "sum", 5: "sum", 6: "sum", 8: "sum"})
+    excel.add_sheet(
+        wb, "Violations by type", f"EcoTrack \u2014 Segregation violations by type, {label}", "Most common first",
+        ["Violation", "Count"], [[k["type"], k["count"]] for k in data["violation_types"]],
+        ["text", "int"], totals={1: "sum"})
+    return _xlsx_response(wb, f"EcoTrack-compliance-report-{data['month']}.xlsx")
