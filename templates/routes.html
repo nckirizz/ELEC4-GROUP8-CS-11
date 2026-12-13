@@ -132,9 +132,12 @@ async function load() {
 /* ---- map: a simple sample route line --------------------------------------------------------
    Each sample barangay has an approximate centre in Lingayen. The line is a made-up loop around
    that centre, one point per stop, so the map shows the idea of the route, not exact streets. */
+// Centre of each sample barangay (PhilAtlas, https://www.philatlas.com, Lingayen barangay pages).
+// Barangays here are small (Maniboc and Pangapisan North centres are under 1 km apart), so every
+// sample route stays within about 300 m of its centre.
 const CENTRE = {
-  "Poblacion": [16.0207, 120.2318], "Libsong East": [16.0285, 120.2420],
-  "Maniboc": [16.0150, 120.2200], "Pangapisan North": [16.0380, 120.2300],
+  "Poblacion": [16.0202, 120.2313], "Libsong East": [16.0313, 120.2437],
+  "Maniboc": [16.0283, 120.2211], "Pangapisan North": [16.0240, 120.2150],
 };
 const LOOP = [[-0.0030, -0.0035], [0.0010, 0.0030], [0.0055, 0.0005], [0.0045, -0.0045], [0.0005, -0.0065], [-0.0040, -0.0040], [-0.0060, 0.0020]];
 let map = null, layer = null;
@@ -151,16 +154,24 @@ function showRoute(id) {
   const r = ROUTES.find((x) => x.id === Number(id));
   if (!r) return;
   if (!map) {
-    map = L.map("map", { scrollWheelZoom: false }).setView([16.0214, 120.2316], 15);
+    map = L.map("map", { scrollWheelZoom: false }).setView([16.0214, 120.2316], 16);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
     layer = L.layerGroup().addTo(map);
   }
   layer.clearLayers();
-  const c = CENTRE[r.barangay] || [16.0214, 120.2316];
+  const centre = CENTRE[r.barangay] || [16.0214, 120.2316];
+  // Each purok gets its own part of the barangay: Purok 1 to the north-east, Purok 2 to the east,
+  // and so on around the centre. The loop is also turned a little per purok, so no two routes in
+  // a barangay draw the same line.
+  const num = parseInt((r.purok.match(/\d+/) || [r.id])[0], 10);
+  const angle = (num - 1) * Math.PI / 4 + Math.PI / 4;
+  const c = [centre[0] + 0.0012 * Math.cos(angle), centre[1] + 0.0012 * Math.sin(angle)];
+  const turn = num * 0.7, cos = Math.cos(turn), sin = Math.sin(turn);
+  const shape = LOOP.map(([a, b]) => [0.22 * (a * cos - b * sin), 0.22 * (a * sin + b * cos)]);
   const streets = r.stops.split(";").map((s) => s.trim()).filter(Boolean);
   const n = Math.max(streets.length, 2);
   // At least four points so the line is long enough to read; more stops use more of the loop.
-  const pts = LOOP.slice(0, Math.min(Math.max(n + 1, 4), LOOP.length)).map(([a, b]) => [c[0] + a, c[1] + b]);
+  const pts = shape.slice(0, Math.min(Math.max(n + 1, 4), shape.length)).map(([a, b]) => [c[0] + a, c[1] + b]);
   const line = L.polyline(pts, { color: "#16994a", weight: 6, opacity: .8, dashArray: "4 8" }).addTo(layer);
   const dots = pts.slice(1).map((p, i) => L.circleMarker(p, { radius: 7, color: "#fff", weight: 2, fillColor: "#16994a", fillOpacity: 1 })
     .bindTooltip(streets[i] || "Stop " + (i + 1)).addTo(layer));
