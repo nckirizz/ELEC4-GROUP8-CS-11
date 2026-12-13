@@ -323,3 +323,33 @@ class TestDeleteCollectorAfterDone(TestCollectorOwnPuroks):
         route = next(x for x in self.client.get("/api/routes").get_json() if x["id"] == r["id"])
         self.assertIsNone(route["collector_id"])
         self.assertIsNotNone(route["done_today"])          # the day's record is kept
+
+
+class TestDrawnRoutePath(Base):
+    def setUp(self):
+        super().setUp()
+        self.login("officer")
+        self.rid = self.client.post("/api/routes", json=ROUTE).get_json()["id"]
+
+    def test_officer_saves_and_clears_a_drawn_line(self):
+        line = [[16.0290, 120.2205], [16.0286, 120.2215], [16.0279, 120.2219]]
+        res = self.client.put("/api/routes/%d/path" % self.rid, json={"path": line})
+        self.assertEqual(res.status_code, 200)
+        route = next(r for r in self.client.get("/api/routes").get_json() if r["id"] == self.rid)
+        self.assertEqual(route["path"], line)
+        self.assertEqual(self.client.put("/api/routes/%d/path" % self.rid, json={"path": []}).status_code, 200)
+        route = next(r for r in self.client.get("/api/routes").get_json() if r["id"] == self.rid)
+        self.assertEqual(route["path"], [])
+
+    def test_bad_lines_are_refused(self):
+        url = "/api/routes/%d/path" % self.rid
+        for body in ({"path": [[16.02, 120.22]]}, {"path": [[16.02, 120.22], ["x", 1]]},
+                     {"path": [[16.02, 120.22], [14.6, 121.0]]}, {"path": "16,120"}, {}):
+            self.assertEqual(self.client.put(url, json=body).status_code, 400, body)
+        self.assertEqual(self.client.put("/api/routes/99999/path", json={"path": []}).status_code, 404)
+
+    def test_only_officers_draw(self):
+        self.client.post("/api/logout")
+        self.login("collector")
+        self.assertEqual(self.client.put("/api/routes/%d/path" % self.rid,
+                                         json={"path": [[16.02, 120.22], [16.021, 120.221]]}).status_code, 403)

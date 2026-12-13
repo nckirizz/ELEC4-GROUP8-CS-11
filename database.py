@@ -44,6 +44,8 @@ def _add_missing_columns(conn):
     # Routes got a collection time later; older databases get the default 06:00.
     if "collection_time" not in {row["name"] for row in conn.execute("PRAGMA table_info(routes)")}:
         conn.execute("ALTER TABLE routes ADD COLUMN collection_time TEXT NOT NULL DEFAULT '06:00'")
+    if "path" not in {row["name"] for row in conn.execute("PRAGMA table_info(routes)")}:
+        conn.execute("ALTER TABLE routes ADD COLUMN path TEXT NOT NULL DEFAULT ''")
 
 
 SAMPLE_BARANGAYS = ("Maniboc", "Poblacion", "Libsong East", "Pangapisan North")

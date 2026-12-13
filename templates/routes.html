@@ -14,6 +14,12 @@
     .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
     td:first-child { white-space:nowrap; } [hidden] { display:none !important; }
     .maprow { margin-bottom:10px; max-width:520px; }
+    .draw-bar { margin:0 0 8px; } body.officer .draw-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .draw-bar button { margin:0 !important; width:auto !important; }
+    .draw-bar #d-tools:not([hidden]) { display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .draw-hint { color:#b35f00; font-size:.9rem; }
+    .primary-small { background:var(--good) !important; color:#fff !important; border-color:var(--good) !important; }
+    .primary-small:disabled { opacity:.5; }
     .maprow button { margin:0 !important; width:auto !important; }
     @media (max-width:600px) { .maprow { grid-template-columns:1fr; } }
   </style>
@@ -25,12 +31,23 @@
     <span class="qtip" data-tip="Which purok is collected on which day and at what time, by whom, and the streets along the way. Collectors see their own routes first."></span></h1>
 
   <section class="card" id="map-card">
-    <h2>Route map <span class="qtip" data-tip="A sample route for the chosen route, drawn on the roads near its barangay (road path from OpenStreetMap routing). It shows the idea, not the exact stops."></span></h2>
+    <h2>Route map <span class="qtip" data-tip="The route's own streets (green) inside the barangay border (red dashed), looked up on OpenStreetMap through the Overpass API. If that lookup is not available, a sample line near the barangay is shown instead."></span></h2>
     <div class="maprow">
       <div><label for="m-route">Route</label><select id="m-route"></select></div>
     </div>
-    <div id="map" class="mapbox" role="img" aria-label="Map with a sample collection route"></div>
+    <div class="draw-bar officer-only" id="draw-bar">
+      <button type="button" class="small" id="d-start">&#9998; Draw this route</button>
+      <span id="d-tools" hidden>
+        <b class="draw-hint">Click along the roads in order.</b>
+        <button type="button" class="small" id="d-undo">Undo point</button>
+        <button type="button" class="small primary-small" id="d-save">Save route line</button>
+        <button type="button" class="small" id="d-cancel">Cancel</button>
+      </span>
+      <button type="button" class="small danger" id="d-clear" hidden>Remove drawn line</button>
+    </div>
+    <div id="map" class="mapbox" role="img" aria-label="Map of the collection route"></div>
     <p class="sub" id="m-info" style="margin:8px 0 0"></p>
+    <div class="msg" id="d-msg" role="status"></div>
   </section>
 
   <section class="card" id="mine-card" hidden>
@@ -159,6 +176,9 @@ function showRoute(id) {
     layer = L.layerGroup().addTo(map);
   }
   layer.clearLayers();
+  stopDrawing();
+  $("d-clear").hidden = !(r.path && r.path.length);
+  if (r.path && r.path.length >= 2) { showDrawn(r); return; }   // an officer drew this route: show that
   const centre = CENTRE[r.barangay] || [16.0214, 120.2316];
   // Each purok gets its own part of the barangay: Purok 1 to the north-east, Purok 2 to the east,
   // and so on around the centre. The loop is also turned a little per purok, so no two routes in
@@ -180,6 +200,155 @@ function showRoute(id) {
   followRoads(pts, line, [truck, ...dots], r.id);
   map.fitBounds(L.latLngBounds(pts).pad(0.2));
   $("m-info").textContent = `${r.day} ${r.time} \u00b7 ${r.name} \u00b7 ${r.barangay}, ${r.purok} \u00b7 Collector: ${r.collector || "unassigned"}. Stops: ${r.stops || "none listed"}.`;
+  showRealStreets(r, streets, centre);           // replaces the sample when OpenStreetMap answers
+}
+
+/* ---- a route line drawn by an officer -------------------------------------------------------
+   The officer clicks along the roads; the points are saved with the route (PUT /api/routes/<id>/path)
+   and shown to everyone instead of the sample or Overpass line. */
+const truckIcon = () => L.divIcon({ className: "", html: '<img class="truck-pin" src="/static/garbage-truck.svg" alt="Garbage truck">', iconSize: [48, 30], iconAnchor: [24, 26] });
+
+function showDrawn(r) {
+  showing++;                                      // cancel any Overpass answer still on its way
+  L.polyline(r.path, { color: "#16994a", weight: 7, opacity: .9 }).addTo(layer);
+  L.circleMarker(r.path[r.path.length - 1], { radius: 8, color: "#fff", weight: 2, fillColor: "#d63b3b", fillOpacity: 1 })
+    .bindTooltip("End").addTo(layer);
+  L.marker(r.path[0], { icon: truckIcon(), zIndexOffset: 1000 }).bindTooltip("Start").addTo(layer);
+  map.fitBounds(L.latLngBounds(r.path).pad(0.2));
+  $("m-info").textContent = `${r.day} ${r.time} \u00b7 ${r.name} \u00b7 ${r.barangay}, ${r.purok} \u00b7 Collector: ${r.collector || "unassigned"}. `
+    + `Route line drawn by the officer. Stops: ${r.stops || "none listed"}.`;
+}
+
+let drawing = null;                               // { points: [...], line } while the officer draws
+function stopDrawing() {
+  if (!drawing) return;
+  map.off("click", addPoint);
+  map.getContainer().style.cursor = "";
+  drawing.line.remove(); drawing.dots.remove();
+  drawing = null;
+  $("d-tools").hidden = true; $("d-start").hidden = false;
+}
+function addPoint(e) {
+  drawing.points.push([e.latlng.lat, e.latlng.lng]);
+  redrawSketch();
+}
+function redrawSketch() {
+  drawing.line.setLatLngs(drawing.points);
+  drawing.dots.clearLayers();
+  drawing.points.forEach((p, i) => L.circleMarker(p, { radius: i === 0 ? 7 : 4, color: "#fff", weight: 2, fillColor: "#e07b00", fillOpacity: 1 }).addTo(drawing.dots));
+  $("d-save").disabled = drawing.points.length < 2;
+}
+$("d-start").onclick = () => {
+  const r = ROUTES.find((x) => x.id === Number($("m-route").value));
+  if (!r) return;
+  layer.clearLayers(); showing++;
+  drawing = { points: [], line: L.polyline([], { color: "#e07b00", weight: 6, dashArray: "6 6" }).addTo(map), dots: L.layerGroup().addTo(map) };
+  map.on("click", addPoint);
+  map.getContainer().style.cursor = "crosshair";
+  map.setView(CENTRE[r.barangay] || [16.0214, 120.2316], 17);
+  $("d-tools").hidden = false; $("d-start").hidden = true; $("d-msg").textContent = "";
+  redrawSketch();
+};
+$("d-undo").onclick = () => { if (drawing) { drawing.points.pop(); redrawSketch(); } };
+$("d-cancel").onclick = () => { stopDrawing(); showRoute($("m-route").value); };
+$("d-save").onclick = async () => {
+  const id = $("m-route").value, res = await sendMethod("PUT", "/api/routes/" + id + "/path", { path: drawing.points });
+  report($("d-msg"), res, "Route line saved. Everyone now sees it on the map.");
+  if (!res.ok) return;
+  ROUTES.find((x) => x.id === Number(id)).path = res.data.path;
+  stopDrawing(); showRoute(id);
+};
+$("d-clear").onclick = async () => {
+  if (!confirm("Remove the drawn line for this route? The map goes back to the street lookup.")) return;
+  const id = $("m-route").value, res = await sendMethod("PUT", "/api/routes/" + id + "/path", { path: [] });
+  report($("d-msg"), res, "Drawn line removed.");
+  if (res.ok) { ROUTES.find((x) => x.id === Number(id)).path = []; showRoute(id); }
+};
+
+/* ---- the real streets of the route (Overpass API on OpenStreetMap data) ----------------------
+   One request asks OpenStreetMap for the barangay's border and for the streets listed as the
+   route's stops. If it works, the map shows the border (red dashed), the route's own streets
+   (green) and the truck at the first street. If it fails, the sample line above stays. */
+const OVERPASS = "https://overpass-api.de/api/interpreter";
+const STREET_CACHE = {};
+let showing = 0;                                  // ignore late answers for a route no longer shown
+
+// Street names go inside an Overpass regular expression: keep letters, digits, spaces and a few
+// signs, and write a dot as [.] so "Sta. Rosa Street" matches only itself.
+const escapeRe = (s) => s.replace(/[^\p{L}\p{N} .'-]/gu, "").replace(/[.]/g, "[.]");
+
+async function overpass(query) {
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 15000);
+  const res = await fetch(OVERPASS, { method: "POST", body: "data=" + encodeURIComponent(query),
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctrl.signal });
+  clearTimeout(timer);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return (await res.json()).elements || [];
+}
+
+async function fetchStreets(barangay, streets, centre) {
+  const key = barangay + "|" + streets.join("|");
+  if (STREET_CACHE[key]) return STREET_CACHE[key];
+  const names = streets.map(escapeRe).join("|");
+  // 1) inside the barangay's border, if OpenStreetMap has the border
+  let els = await overpass(`[out:json][timeout:25];
+    area["boundary"="administrative"]["name"="Lingayen"]->.town;
+    rel(area.town)["boundary"="administrative"]["name"="${escapeRe(barangay)}"]->.b;
+    .b out geom;
+    .b map_to_area->.inside;
+    way(area.inside)["highway"]["name"~"^(${names})$",i];
+    out geom;`);
+  let border = els.find((e) => e.type === "relation");
+  let ways = els.filter((e) => e.type === "way");
+  // 2) no border or no streets found: look within 700 m of the barangay centre instead
+  if (!ways.length) {
+    ways = (await overpass(`[out:json][timeout:25];
+      way(around:700,${centre[0]},${centre[1]})["highway"]["name"~"^(${names})$",i];
+      out geom;`)).filter((e) => e.type === "way");
+  }
+  return (STREET_CACHE[key] = { border, ways });
+}
+
+async function showRealStreets(r, streets, centre) {
+  const ticket = ++showing;
+  if (!streets.length) return;
+  let found;
+  try { found = await fetchStreets(r.barangay, streets, centre); } catch (e) { return; }   // keep the sample
+  if (ticket !== showing || !found.ways.length) return;
+
+  layer.clearLayers();
+  const bounds = L.latLngBounds([]);
+  // the barangay border, like the red outline on Google Maps
+  if (found.border) {
+    found.border.members.filter((m) => m.type === "way" && m.geometry).forEach((m) => {
+      const line = m.geometry.map((g) => [g.lat, g.lon]);
+      L.polyline(line, { color: "#d63b3b", weight: 3, dashArray: "8 6", opacity: .9 }).addTo(layer);
+      line.forEach((p) => bounds.extend(p));
+    });
+  }
+  // the route's own streets, in the order of the stops
+  const stops = [], missing = [];
+  streets.forEach((name) => {
+    const parts = found.ways.filter((w) => (w.tags.name || "").toLowerCase() === name.toLowerCase());
+    if (!parts.length) { missing.push(name); return; }
+    let longest = null;
+    parts.forEach((w) => {
+      const line = w.geometry.map((g) => [g.lat, g.lon]);
+      L.polyline(line, { color: "#16994a", weight: 7, opacity: .9 }).bindTooltip(name).addTo(layer);
+      line.forEach((p) => bounds.extend(p));
+      if (!longest || line.length > longest.length) longest = line;
+    });
+    stops.push({ name, at: longest[Math.floor(longest.length / 2)], start: longest[0] });
+  });
+  stops.forEach((s, i) => L.marker(s.at, { icon: L.divIcon({ className: "", html: `<div class="stop-pin">${i + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+    .bindTooltip(`${i + 1}. ${s.name}`).addTo(layer));
+  L.marker(stops[0].start, { icon: L.divIcon({ className: "", html: '<img class="truck-pin" src="/static/garbage-truck.svg" alt="Garbage truck">', iconSize: [48, 30], iconAnchor: [24, 26] }), zIndexOffset: 1000 })
+    .bindTooltip("Start: " + stops[0].name).addTo(layer);
+  if (bounds.isValid()) map.fitBounds(bounds.pad(0.08));
+  $("m-info").textContent = `${r.day} ${r.time} \u00b7 ${r.name} \u00b7 ${r.barangay}, ${r.purok} \u00b7 Collector: ${r.collector || "unassigned"}. `
+    + `Streets on the map: ${stops.map((s, i) => (i + 1) + ". " + s.name).join(", ")}.`
+    + (missing.length ? ` Not found on OpenStreetMap: ${missing.join(", ")}.` : "")
+    + (found.border ? " Red dashed line: barangay border." : "");
 }
 
 // Ask the free OSRM demo router for the road path through the points, so the line follows real
