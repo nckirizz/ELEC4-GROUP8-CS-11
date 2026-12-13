@@ -1,6 +1,6 @@
 # EcoTrack: Barangay Waste Log (CS-11)
 
-![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-181%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
+![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-184%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
 
 **Solid Waste Collection Log and Segregation Compliance Report** for the barangays of Lingayen, Pangasinan.
 ELEC 4 (Python) case study, Group 8.
@@ -42,6 +42,7 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - Login with three roles; a different menu and home page for each role. Long explanations are hidden behind a small "?" icon that shows its text on hover or tap.
 - **Collections** page: an add form on top (collectors and officers) with one kilo box per waste type, so one pickup with several waste types is saved in one go (one record per type) and every collection below (October and November 2026), with filters (barangay, purok, waste type, month), sorting, and edit/delete for officers. The ENRO sees the list only.
 - **Violations** page: the same layout for segregation violations (log, list, mark resolved).
+- **Draw a route**: on the Routes page an officer clicks "Draw this route" and clicks along the roads on the map (Undo point, Save, Cancel). The line is saved with the route (`routes.path`, a JSON list of points inside Lingayen) and everyone sees it; routes without a drawing show their streets from OpenStreetMap (Overpass) or a sample line.
 - **Mark as done**: on his home page the collector taps "Mark as done", enters the kilos per waste type, and they are saved as today's collections for that purok (through the same Validate, Clean and Store stages) while the route is marked finished; Undo removes the mark and the kilos saved with that tap (collections typed in on the Collections page stay). The officer's Routes page shows a Today column (done with the time, or not yet) and a line such as "Today (Thu): 3 of 6 routes done".
 - **Collectors work only on their own puroks**: the forms list only the barangays and puroks on the collector's routes, the server refuses anything else (403), and his lists show only those puroks (a collector with no routes yet falls back to his area). Each saved record keeps who logged it.
 - **Barangays and puroks** page (officers, under Manage): all 32 barangays of Lingayen with their puroks; add and rename puroks ("purok1" is tidied to "Purok 1"). Every barangay dropdown lists the four sample barangays first and the other 28 below, and the dashboard can show all 32.
@@ -190,6 +191,7 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | GET | /api/users | List accounts | - | `[{"id":1,"username":"officer01","role":"officer","phone":"0900 000 0001"}]` | officer |
 | GET | /api/contacts | Name, role and phone of every account (no usernames) | - | `[{"name":"Maria Santos","role":"officer","phone":"0900 000 0001"}]` | any |
 | POST / PUT / DELETE | /api/users[/<id>] | Manage accounts (cannot delete yourself or the last officer) | `username`, `full_name`, `role`, `password`, `phone` (optional, 09XX XXX XXXX), `area` (collectors: list of barangays) | 201 / 200 | officer |
+| PUT | /api/routes/<id>/path | Save the line an officer drew (empty list removes it) | `path`: list of `[lat, lng]`, 2 to 500 points inside Lingayen | `{"id":9,"path":[[16.029,120.2205],...]}` | officer |
 | POST / DELETE | /api/routes/<id>/done | Mark today's route as finished / undo (route rows also return `done_today`) | `weights`: kg per waste type, saved as collections | 201 `{"route_id":9,"done_on":"2026-12-10","done_at":"07:45"}` | collector (own routes), officer |
 | GET | /api/weather | 7-day forecast (cached) | - | `{"available":true,"days":[...]}` | any |
 | GET | /api/summary?month= | Compliance per purok (optional month YYYY-MM) | - | `[{"barangay":"Maniboc","purok":"Purok 1","diversion_rate":60.8,"status":"compliant"}]` | any |
@@ -205,6 +207,7 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 |---|---|---|---|
 | Open-Meteo | https://open-meteo.com | 7-day weather forecast for Lingayen, shown on the collector's home page | No key |
 | OpenStreetMap tiles | https://www.openstreetmap.org | Background map tiles for the route map (loaded by the visitor's browser through Leaflet) | No key |
+| Overpass API | https://overpass-api.de | The route's own streets and the barangay border from OpenStreetMap, drawn on the route map (called from the visitor's browser; a sample line is shown if it is unreachable) | No key |
 | OSRM demo router | https://project-osrm.org | Road path for the sample route line, so it follows real roads; a dashed straight line is shown if it is unreachable | No key |
 
 The call has a 5 second timeout, a 30-minute cache and a friendly message if it fails (`services/weather.py`). Render shares outgoing addresses, so Open-Meteo sometimes answers HTTP 429 there; the dashboard then calls Open-Meteo from the visitor's browser instead. No payment provider is used: this system does not collect money.
@@ -275,7 +278,7 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 python -m unittest discover -s tests -v
 ```
 
-181 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+184 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 ![Test results](docs/screenshots/11-tests.png)
 

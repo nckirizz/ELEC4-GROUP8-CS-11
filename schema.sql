@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS routes (
     collection_day TEXT NOT NULL CHECK (collection_day IN
         ('Mon','Tue','Wed','Thu','Fri','Sat','Sun')),
     collector_id INTEGER REFERENCES users(id),
-    collection_time TEXT NOT NULL DEFAULT '06:00'
+    collection_time TEXT NOT NULL DEFAULT '06:00',
+    path TEXT NOT NULL DEFAULT ''          -- route line drawn by an officer: JSON list of [lat, lng]
 );
 
 CREATE TABLE IF NOT EXISTS collections (

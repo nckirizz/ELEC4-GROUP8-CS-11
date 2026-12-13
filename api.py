@@ -1,5 +1,6 @@
 """REST API under /api. Every error is JSON: {"error": "..."} with a status code."""
 import io
+import json
 import re
 import sqlite3
 import uuid
@@ -636,7 +637,7 @@ def delete_user(user_id):
 
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 ROUTE_SQL = ("SELECT r.id, r.name, b.name AS barangay, p.name AS purok, r.collection_day AS day, "
-             "r.collection_time AS time, r.stops, r.collector_id, u.full_name AS collector, u.phone AS collector_phone FROM routes r "
+             "r.collection_time AS time, r.stops, r.path, r.collector_id, u.full_name AS collector, u.phone AS collector_phone FROM routes r "
              "JOIN puroks p ON p.id = r.purok_id JOIN barangays b ON b.id = p.barangay_id "
              "LEFT JOIN users u ON u.id = r.collector_id")
 
@@ -710,7 +711,49 @@ def list_routes():
         done = {r["route_id"]: r["done_at"] for r in conn.execute(
             "SELECT route_id, done_at FROM route_done WHERE done_on = ?", (today,))}
     # done_today: the time the collector marked the route finished today, or null
-    return jsonify([{**dict(r), "done_today": done.get(r["id"])} for r in rows]), 200
+    return jsonify([{**dict(r), "path": _path_list(r["path"]), "done_today": done.get(r["id"])} for r in rows]), 200
+
+
+# A drawn route must stay in and around Lingayen (a wrong click far away is refused).
+LINGAYEN_BOX = (15.95, 16.10, 120.10, 120.32)     # south, north, west, east
+MAX_PATH_POINTS = 500
+
+
+def _path_list(text):
+    """Stored JSON text -> list of [lat, lng]; anything unreadable counts as "not drawn"."""
+    try:
+        path = json.loads(text) if text else []
+        return path if isinstance(path, list) else []
+    except ValueError:
+        return []
+
+
+@api.put("/routes/<int:route_id>/path")
+@roles_required("officer")
+def save_route_path(route_id):
+    """Save the line an officer drew on the map: {"path": [[lat, lng], ...]}; an empty list clears it."""
+    data = _json_body()
+    if data is None or not isinstance(data.get("path"), list):
+        return _error("path must be a list of [lat, lng] points", 400)
+    points = data["path"]
+    if len(points) == 1 or len(points) > MAX_PATH_POINTS:
+        return _error(f"a route line needs 2 to {MAX_PATH_POINTS} points (or none to clear it)", 400)
+    south, north, west, east = LINGAYEN_BOX
+    clean = []
+    for p in points:
+        try:
+            lat, lng = float(p[0]), float(p[1])
+        except (TypeError, ValueError, IndexError, KeyError):
+            return _error("every point must be [lat, lng] numbers", 400)
+        if not (south <= lat <= north and west <= lng <= east):
+            return _error("the route line must stay inside Lingayen", 400)
+        clean.append([round(lat, 6), round(lng, 6)])
+    with closing(_db()) as conn:
+        cur = conn.execute("UPDATE routes SET path = ? WHERE id = ?", (json.dumps(clean) if clean else "", route_id))
+        conn.commit()
+    if cur.rowcount == 0:
+        return _error("route not found", 404)
+    return jsonify({"id": route_id, "path": clean}), 200
 
 
 @api.post("/routes/<int:route_id>/done")
@@ -800,7 +843,7 @@ def add_route():
                             fields["time"]))
         conn.commit()
         row = conn.execute(ROUTE_SQL + " WHERE r.id = ?", (cur.lastrowid,)).fetchone()
-    return jsonify(dict(row)), 201
+    return jsonify({**dict(row), "path": _path_list(row["path"])}), 201
 
 
 @api.put("/routes/<int:route_id>")
@@ -824,7 +867,7 @@ def update_route(route_id):
                       fields["collector_id"], fields["time"], route_id))
         conn.commit()
         row = conn.execute(ROUTE_SQL + " WHERE r.id = ?", (route_id,)).fetchone()
-    return jsonify(dict(row)), 200
+    return jsonify({**dict(row), "path": _path_list(row["path"])}), 200
 
 
 @api.delete("/routes/<int:route_id>")
