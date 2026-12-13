@@ -8,7 +8,7 @@ ELEC 4 (Python) case study, Group 8.
 **Live site:** https://barangay-waste-log.onrender.com (free plan: the first visit after a quiet period can take about a minute to wake up)
 **Repository:** https://github.com/nckirizz/ELEC4-GROUP8-CS-11
 
-> All collection, violation and account data is **made up** for the demo. Only the barangay and street names are real.
+> All collection, violation and account data is **made up** for the demo. Only the barangay names are real.
 
 ## 1. Project title, live URL and badges
 
@@ -23,7 +23,7 @@ ELEC 4 (Python) case study, Group 8.
 
 **Objectives.**
 - Record every collection (date, barangay, purok, waste type, kilograms) with validation, so bad rows are rejected with a reason.
-- Log segregation violations and keep route and schedule records with the streets the collector passes.
+- Log segregation violations and keep route and schedule records (day, time, collector) for every purok.
 - Compute the diversion rate and a compliance status for every purok and barangay, and show a monthly report with charts.
 - Show the week's weather so rainy days can be planned for.
 
@@ -42,11 +42,11 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - Login with three roles; a different menu and home page for each role. Long explanations are hidden behind a small "?" icon that shows its text on hover or tap.
 - **Collections** page: an add form on top (collectors and officers) with one kilo box per waste type, so one pickup with several waste types is saved in one go (one record per type) and every collection below (October and November 2026), with filters (barangay, purok, waste type, month), sorting, and edit/delete for officers. The ENRO sees the list only.
 - **Violations** page: the same layout for segregation violations (log, list, mark resolved).
-- **Draw a route**: on the Routes page an officer clicks "Draw this route" and clicks along the roads on the map (Undo point, Save, Cancel). The line is saved with the route (`routes.path`, a JSON list of points inside Lingayen) and everyone sees it; routes without a drawing show their streets from OpenStreetMap (Overpass) or a sample line.
+- **Draw a route**: on the Routes page an officer clicks "Draw this route" and clicks along the roads on the map (Undo point, Save, Cancel). The line is saved with the route (`routes.path`, a JSON list of points inside Lingayen) and everyone sees it; a route that is not drawn yet shows a sample line in its purok.
 - **Mark as done**: on his home page the collector taps "Mark as done", enters the kilos per waste type, and they are saved as today's collections for that purok (through the same Validate, Clean and Store stages) while the route is marked finished; Undo removes the mark and the kilos saved with that tap (collections typed in on the Collections page stay). The officer's Routes page shows a Today column (done with the time, or not yet) and a line such as "Today (Thu): 3 of 6 routes done".
 - **Collectors work only on their own puroks**: the forms list only the barangays and puroks on the collector's routes, the server refuses anything else (403), and his lists show only those puroks (a collector with no routes yet falls back to his area). Each saved record keeps who logged it.
 - **Barangays and puroks** page (officers, under Manage): all 32 barangays of Lingayen with their puroks; add and rename puroks ("purok1" is tidied to "Purok 1"). Every barangay dropdown lists the four sample barangays first and the other 28 below, and the dashboard can show all 32.
-- Routes and schedule with day **and collection time**, the real streets of the barangay, the collector's phone number, and a **route map** (OpenStreetMap through Leaflet) with a sample route that follows the roads (OSRM routing on OpenStreetMap data) and a truck at the start. The stops are illustrative, not exact positions.
+- Routes and schedule per purok with day **and collection time**, the collector and his phone number, and a **route map** (OpenStreetMap through Leaflet) with the garbage truck at the start: the line an officer drew, or a sample line (snapped to roads with OSRM) until one is drawn.
 - Dashboard with stat cards, compliance per barangay and per purok, and the weather card at the top of the collector's home page (collectors are the ones out on the route; the officer and ENRO dashboards stay focused on compliance numbers).
 - **Sort controls** on every table: click a heading or use the "Sort by" box (dashboard, report, collections, violations, routes, barangays, accounts, contacts).
 - **Contacts** page: officers, collectors and ENRO with phone numbers (made-up sample numbers).
@@ -186,8 +186,8 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | GET | /api/violations | List | - | `[{"id":1,"violation_type":"Mixed waste",...}]` | any |
 | POST | /api/violations | Log a violation | `recorded_on`, `barangay`, `purok`, `violation_type`, `description` | 201 | collector, officer |
 | PUT / DELETE | /api/violations/<id> | Edit / delete | as POST (+ `resolved`) | 200 | officer |
-| GET | /api/routes?barangay=&mine=1 | Routes and schedule | - | `[{"day":"Mon","purok":"Purok 1","stops":"..."}]` | any |
-| POST / PUT / DELETE | /api/routes[/<id>] | Manage routes | `name`, `barangay`, `purok`, `day`, `time` (HH:MM, default 06:00), `stops`, `collector_id` | 201 / 200 | officer |
+| GET | /api/routes?barangay=&mine=1 | Routes and schedule | - | `[{"day":"Mon","time":"06:00","purok":"Purok 1","path":[[16.029,120.2205],...]}]` | any |
+| POST / PUT / DELETE | /api/routes[/<id>] | Manage routes | `name`, `barangay`, `purok`, `day`, `time` (HH:MM, default 06:00), `collector_id` | 201 / 200 | officer |
 | GET | /api/users | List accounts | - | `[{"id":1,"username":"officer01","role":"officer","phone":"0900 000 0001"}]` | officer |
 | GET | /api/contacts | Name, role and phone of every account (no usernames) | - | `[{"name":"Maria Santos","role":"officer","phone":"0900 000 0001"}]` | any |
 | POST / PUT / DELETE | /api/users[/<id>] | Manage accounts (cannot delete yourself or the last officer) | `username`, `full_name`, `role`, `password`, `phone` (optional, 09XX XXX XXXX), `area` (collectors: list of barangays) | 201 / 200 | officer |
@@ -207,7 +207,6 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 |---|---|---|---|
 | Open-Meteo | https://open-meteo.com | 7-day weather forecast for Lingayen, shown on the collector's home page | No key |
 | OpenStreetMap tiles | https://www.openstreetmap.org | Background map tiles for the route map (loaded by the visitor's browser through Leaflet) | No key |
-| Overpass API | https://overpass-api.de | The route's own streets and the barangay border from OpenStreetMap, drawn on the route map (called from the visitor's browser; a sample line is shown if it is unreachable) | No key |
 | OSRM demo router | https://project-osrm.org | Road path for the sample route line, so it follows real roads; a dashed straight line is shown if it is unreachable | No key |
 
 The call has a 5 second timeout, a 30-minute cache and a friendly message if it fails (`services/weather.py`). Render shares outgoing addresses, so Open-Meteo sometimes answers HTTP 429 there; the dashboard then calls Open-Meteo from the visitor's browser instead. No payment provider is used: this system does not collect money.
@@ -314,7 +313,7 @@ The "slop" version is one short prompt accepted as is, kept in `ai-slop/` and ne
 ## 16. AI usage disclosure
 
 - **Claude (Anthropic)**, used through Claude Code and the Claude app, generated most of the code, tests, templates and documentation under Nick's direction, and explained them. The "slop" version in `ai-slop/` was also generated by AI on purpose and is not used.
-- **Google Maps** and a published BIR zonal-value listing were used to find real street names; a group member checked them.
+- **PhilAtlas** was used for the barangay centre points on the route map.
 - **Open-Meteo** is a data source, not an AI tool.
 - Every change went through a pull request and the unit tests. Each member must be able to explain the parts of the code in their own words.
 

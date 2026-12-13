@@ -187,7 +187,7 @@ async function loadMyRoute() {
   const today = rows.filter((r) => r.day === day);
   $("route-body").innerHTML = today.length
     ? today.map((r) => `<div class="today-route${r.done_today ? " done" : ""}">
-        <p><span class="plate">${esc(r.name)}</span> <b>${esc(r.time)}</b> &middot; ${esc(r.barangay)}, ${esc(r.purok)}<br><small>Stops: ${esc(r.stops || "none listed")}</small></p>
+        <p><span class="plate">${esc(r.name)}</span> <b>${esc(r.time)}</b> &middot; ${esc(r.barangay)}, ${esc(r.purok)}</p>
         ${r.done_today
           ? `<p class="done-line">&#10003; Done at ${esc(r.done_today)} <button class="small" data-undo="${r.id}">Undo</button></p>
              <p class="sub" style="margin:0">Saved in <a href="/collections">My collections</a>.</p>`
