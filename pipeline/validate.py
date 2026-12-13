@@ -1,5 +1,5 @@
 """Stage 2: Validate. Several Rule classes share one interface (polymorphism)."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from pipeline.base import PipelineStage
 from pipeline.exceptions import ValidationError

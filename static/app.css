@@ -114,11 +114,6 @@ th[aria-sort="descending"]::after { content:" \25BC"; opacity:1; color:var(--goo
 .call { white-space:nowrap; font-weight:600; }
 .mapbox { height:360px; border-radius:12px; border:1px solid var(--line); overflow:hidden; z-index:1; }
 .truck-pin { width:48px; height:30px; display:block; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
-.stop-pin { background:var(--good); color:#fff; border:2px solid #fff; border-radius:50%; width:26px; height:26px; display:grid; place-items:center; font-weight:700; font-size:.8rem; box-shadow:0 2px 6px rgba(0,0,0,.35); }
-.stop-pin.approx { background:#a86a00; }
-.maplist { display:flex; flex-wrap:wrap; gap:6px 14px; margin:10px 0 0; padding:0; list-style:none; font-size:.88rem; }
-.maplist li::before { content:attr(data-n); display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--good); color:#fff; font-size:.72rem; font-weight:700; margin-right:6px; }
-.maplist li.approx::before { background:#a86a00; }
 
 /* ---- weather ---- */
     .wx { display:grid; grid-template-columns:repeat(auto-fit,minmax(82px,1fr)); gap:8px; }
@@ -137,13 +132,10 @@ th[aria-sort="descending"]::after { content:" \25BC"; opacity:1; color:var(--goo
 dialog { width:min(460px,92vw); } dialog::backdrop { background:rgba(0,0,0,.5); }
 dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { margin:0; } dialog label { margin-top:8px; }
 
-.wx-strip { flex-wrap:wrap; align-items:center; gap:6px 10px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
-            padding:8px 14px; margin:8px 0 14px; font-size:.88rem; box-shadow:0 2px 8px rgba(22,153,74,.08); }
-.wx-strip-title { margin-right:4px; }
-.wx-day { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:var(--good-soft); }
-.wx-day.rain { background:#e1efff; } .wx-day .ico { font-size:1.05rem; }
-.wx-strip-note { margin-left:auto; }
 
 .small-link { white-space:nowrap; font-weight:600; font-size:.88rem; }
 .card { scroll-margin-top:110px; }
 @media (min-width:900px) { .kpi > span:first-child { min-height:2.9em; } }   /* labels take two lines, so the numbers line up */
+
+.csv-btn { float:right; margin:0 !important; width:auto !important; font-size:.85rem; }
+@media (max-width:600px) { .csv-btn { float:none; display:block; margin-top:8px !important; } }

@@ -35,7 +35,8 @@
   {% endif %}
 
   <section class="card">
-    <h2>{{ "Violations in my puroks" if session.get("role") == "collector" else "All violations" }} <span class="sub" id="count"></span></h2>
+    <h2>{{ "Violations in my puroks" if session.get("role") == "collector" else "All violations" }} <span class="sub" id="count"></span>
+      <button type="button" class="small csv-btn" id="csv">&#11015; Download CSV (Excel)</button></h2>
     <div class="toolbar">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
       <div><label for="f-status">Status</label>
@@ -66,9 +67,10 @@ const OFFICER = "{{ session.get('role') }}" === "officer";
 let ALL = [];
 const actions = (id) => OFFICER ? `<td class="actcol"><button class="small" data-edit="${id}">Edit</button><button class="small danger" data-del="${id}">Delete</button></td>` : "";
 
+let SHOWN = [];
 function draw() {
   const b = $("f-barangay").value, s = $("f-status").value;
-  const shown = ALL.filter((v) => (!b || v.barangay === b) && (!s || (s === "open" ? !v.resolved : !!v.resolved)));
+  const shown = SHOWN = ALL.filter((v) => (!b || v.barangay === b) && (!s || (s === "open" ? !v.resolved : !!v.resolved)));
   $("rows").innerHTML = shown.length ? shown.map((v) =>
     `<tr><td>${esc(v.recorded_on)}</td><td>${esc(v.barangay)}</td><td>${esc(v.purok)}</td><td>${esc(v.violation_type)}</td><td>${esc(v.description || "")}</td>
      <td><span class="pill ${v.resolved ? "ok" : "bad"}">${v.resolved ? "resolved" : "open"}</span></td>${actions(v.id)}</tr>`).join("")
@@ -105,6 +107,10 @@ $("ev-save").onclick = async () => {
   if (!res.ok) { $("ev-msg").textContent = res.data.error; return; }
   $("dlg").close(); report($("t-msg"), res, "Violation updated."); load();
 };
+
+$("csv").addEventListener("click", () => downloadCSV("violations",
+  ["Date", "Barangay", "Purok", "Violation", "Notes", "Status"],
+  SHOWN.map((x) => [x.recorded_on, x.barangay, x.purok, x.violation_type, x.description || "", x.resolved ? "resolved" : "open"])));
 
 (async () => {
   await loadAreas({{ 'true' if session.get('role') == 'collector' else 'false' }});

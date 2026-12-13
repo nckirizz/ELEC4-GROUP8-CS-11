@@ -292,7 +292,7 @@ class TestUndoRemovesTapCollections(TestCollectorOwnPuroks):
 class TestLingayenTime(Base):
     def test_today_is_worked_out_in_philippine_time(self):
         """At 06:30 in Lingayen it is still 22:30 yesterday in UTC (Render's clock): today's date must pass."""
-        from datetime import datetime, timezone, timedelta
+        from datetime import datetime, timezone
         from unittest import mock
         import pipeline.validate as v
         fake_utc = datetime(2026, 12, 9, 22, 30, tzinfo=timezone.utc)          # = Dec 10, 06:30 in Lingayen
@@ -353,3 +353,41 @@ class TestDrawnRoutePath(Base):
         self.login("collector")
         self.assertEqual(self.client.put("/api/routes/%d/path" % self.rid,
                                          json={"path": [[16.02, 120.22], [16.021, 120.221]]}).status_code, 403)
+
+
+class TestLateRoutes(Base):
+    """Missed-route alert: today's routes not done 2 hours after their start (Lingayen time)."""
+    def setUp(self):
+        super().setUp()
+        self.login("officer")
+
+    def at(self, hour, minute=0):
+        from datetime import datetime
+        from unittest import mock
+        import api
+        fake = datetime(2026, 12, 14, hour, minute, tzinfo=api.MANILA)          # a Monday
+        clock = type("Clock", (datetime,), {"now": classmethod(lambda cls, tz=None: fake.astimezone(tz) if tz else fake)})
+        return mock.patch.object(api, "datetime", clock)
+
+    def test_late_only_after_two_hours_and_until_done(self):
+        rid = self.client.post("/api/routes", json={**ROUTE, "day": "Mon", "time": "06:00"}).get_json()["id"]
+        with self.at(7, 59):
+            self.assertEqual(self.client.get("/api/routes/late").get_json()["late"], [])
+        with self.at(9, 30):
+            body = self.client.get("/api/routes/late").get_json()
+            self.assertEqual(body["day"], "Mon")
+            self.assertEqual([(r["id"], r["minutes_late"]) for r in body["late"]], [(rid, 90)])
+            self.client.post("/api/routes/%d/done" % rid)
+            self.assertEqual(self.client.get("/api/routes/late").get_json()["late"], [])
+
+    def test_other_days_and_roles(self):
+        self.client.post("/api/routes", json={**ROUTE, "day": "Tue", "time": "06:00"})
+        with self.at(12):
+            body = self.client.get("/api/routes/late").get_json()
+            self.assertEqual((body["scheduled_today"], body["late"]), (0, []))
+        self.client.post("/api/logout")
+        self.login("collector")
+        self.assertEqual(self.client.get("/api/routes/late").status_code, 403)
+        self.client.post("/api/logout")
+        self.login("enro")
+        self.assertEqual(self.client.get("/api/routes/late").status_code, 200)

@@ -26,10 +26,13 @@
     .finish { margin-top:6px; } .finish .small { margin-top:8px; }
     .finish-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:8px 0 4px; }
     .finish-grid label { font-size:.85rem; color:var(--muted); text-transform:capitalize; }
-    .role-officer .wx-strip.only-officer { display:flex; }
     .check { display:inline-flex; align-items:center; gap:8px; font-size:.9rem; color:var(--muted); margin:0 0 10px; cursor:pointer; }
     .check input { width:auto; margin:0; }
     .muted-row td { color:var(--muted); }
+    .late-card { border-left:5px solid var(--good); }
+    .late-card.has-late { border-left-color:var(--bad); background:#fff7f6; }
+    .ok-line { margin:0; color:var(--good); font-weight:600; }
+    .late-line { margin:0 0 8px; color:var(--bad); font-weight:700; }
     .role-collector .quick.only-collector { display:grid; }
     .role-officer .kpis.only-staff, .role-enro .kpis.only-staff { display:grid; }
   </style>
@@ -74,6 +77,13 @@
   </div>
 
   <!-- Officer and ENRO: the numbers. -->
+  <!-- Officer and ENRO: today's routes that are running late (not marked done 2 hours after start). -->
+  <section class="card only-staff late-card" id="late-card">
+    <h2>Today's routes <span class="sub" id="late-day"></span>
+      <span class="qtip" data-tip="A route is late when the collector has not tapped 'Mark as done' two hours after its start time. Call the collector to check. This list refreshes every 5 minutes."></span></h2>
+    <div id="late-body"><span class="sub">Loading...</span></div>
+  </section>
+
   <div class="toolbar only-staff month-bar">
     <div><label for="f-month">Month</label><select id="f-month"><option value="">All months</option></select></div>
   </div>
@@ -227,6 +237,26 @@ document.addEventListener("click", async (ev) => {
   loadMyRoute();
 });
 
+// Missed-route alert: today's routes still not done two hours after their start time.
+async function loadLate() {
+  const d = await getJSON("/api/routes/late");
+  $("late-day").textContent = `(${d.day} ${d.date}, ${d.now})`;
+  const card = $("late-card");
+  card.classList.toggle("has-late", d.late.length > 0);
+  if (!d.scheduled_today) { $("late-body").innerHTML = '<p class="sub" style="margin:0">No routes are scheduled today.</p>'; return; }
+  if (!d.late.length) {
+    $("late-body").innerHTML = `<p class="ok-line">&#10003; All ${d.scheduled_today} of today's routes are on track (done, or not yet 2 hours past their start).</p>`;
+    return;
+  }
+  const phone = (r) => r.collector_phone ? `<a class="call" href="tel:${esc(r.collector_phone.replace(/\s/g, ""))}">${esc(r.collector_phone)}</a>` : "-";
+  $("late-body").innerHTML = `<p class="late-line">&#9888;&#65039; ${d.late.length} of ${d.scheduled_today} routes today are late and not marked done.</p>
+    <div class="scroll"><table><thead><tr><th>Start</th><th>Area</th><th>Route</th><th>Collector</th><th>Phone</th><th>Late by</th></tr></thead><tbody>
+    ${d.late.map((r) => `<tr><td>${esc(r.time)}</td><td>${esc(r.barangay)}, ${esc(r.purok)}</td><td>${esc(r.name)}</td>
+      <td>${esc(r.collector || "unassigned")}</td><td>${phone(r)}</td>
+      <td><span class="pill bad">${r.minutes_late >= 60 ? Math.floor(r.minutes_late / 60) + " h " : ""}${r.minutes_late % 60} min</span></td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
 async function init() {
   if (ROLE === "collector") {
     await loadMyRoute();
@@ -244,6 +274,8 @@ async function init() {
     $("f-month").addEventListener("change", loadSummary);
     await loadSummary();
     enableSort($("t-rollup")); enableSort($("t-summary"));
+    loadLate();
+    setInterval(loadLate, 5 * 60 * 1000);
   }
 }
 init();
