@@ -163,3 +163,21 @@ document.addEventListener("DOMContentLoaded", () => {
 function todayISO() {
   return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
+
+/* ---- CSV download (opens in Excel) -----------------------------------------------------------
+   downloadCSV("collections", ["Date", "kg"], [["2026-11-02", 55], ...]) saves collections-2026-12-13.csv.
+   Values with commas, quotes or line breaks are quoted; the BOM at the start makes Excel read ñ correctly.
+   A value that starts with = + - or @ gets a ' in front, so Excel never runs it as a formula. */
+function csvCell(value) {
+  let s = String(value ?? "");
+  if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadCSV(name, header, rows, dated = true) {
+  const text = "﻿" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  link.download = dated ? `${name}-${todayISO()}.csv` : `${name}.csv`;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

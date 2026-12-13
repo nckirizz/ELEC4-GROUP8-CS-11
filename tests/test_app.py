@@ -31,7 +31,6 @@ class TestApp(unittest.TestCase):
         self.assertIn(b"slop-desktop.png", res.data)
 
     def test_dashboard_has_browser_fallback_for_weather(self):
-        client = self.client
         db = os.path.join(tempfile.mkdtemp(), "w.db")
         from auth import add_user
         app = create_app(db, seed=False)

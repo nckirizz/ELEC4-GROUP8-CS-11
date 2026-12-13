@@ -1,6 +1,6 @@
 # EcoTrack: Barangay Waste Log (CS-11)
 
-![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-184%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
+![Python](https://img.shields.io/badge/python-3.11%2B-green) ![Flask](https://img.shields.io/badge/flask-3-green) ![Tests](https://img.shields.io/badge/tests-186%20passing-brightgreen) ![Deploy](https://img.shields.io/badge/deploy-Render-green)
 
 **Solid Waste Collection Log and Segregation Compliance Report** for the barangays of Lingayen, Pangasinan.
 ELEC 4 (Python) case study, Group 8.
@@ -42,6 +42,8 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - Login with three roles; a different menu and home page for each role. Long explanations are hidden behind a small "?" icon that shows its text on hover or tap.
 - **Collections** page: an add form on top (collectors and officers) with one kilo box per waste type, so one pickup with several waste types is saved in one go (one record per type) and every collection below (October and November 2026), with filters (barangay, purok, waste type, month), sorting, and edit/delete for officers. The ENRO sees the list only.
 - **Violations** page: the same layout for segregation violations (log, list, mark resolved).
+- **Missed-route alert** (officer and ENRO dashboard): today's routes that are still not marked done two hours after their start time (Lingayen time), with the collector's phone number; refreshes every 5 minutes.
+- **Download CSV (Excel)** on Collections, Violations and the monthly Report: exactly what the filters show, ready to open in Excel.
 - **Draw a route**: on the Routes page an officer clicks "Draw this route" and clicks along the roads on the map (Undo point, Save, Cancel). The line is saved with the route (`routes.path`, a JSON list of points inside Lingayen) and everyone sees it; a route that is not drawn yet shows a sample line in its purok.
 - **Mark as done**: on his home page the collector taps "Mark as done", enters the kilos per waste type, and they are saved as today's collections for that purok (through the same Validate, Clean and Store stages) while the route is marked finished; Undo removes the mark and the kilos saved with that tap (collections typed in on the Collections page stay). The officer's Routes page shows a Today column (done with the time, or not yet) and a line such as "Today (Thu): 3 of 6 routes done".
 - **Collectors work only on their own puroks**: the forms list only the barangays and puroks on the collector's routes, the server refuses anything else (403), and his lists show only those puroks (a collector with no routes yet falls back to his area). Each saved record keeps who logged it.
@@ -192,6 +194,7 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | GET | /api/contacts | Name, role and phone of every account (no usernames) | - | `[{"name":"Maria Santos","role":"officer","phone":"0900 000 0001"}]` | any |
 | POST / PUT / DELETE | /api/users[/<id>] | Manage accounts (cannot delete yourself or the last officer) | `username`, `full_name`, `role`, `password`, `phone` (optional, 09XX XXX XXXX), `area` (collectors: list of barangays) | 201 / 200 | officer |
 | PUT | /api/routes/<id>/path | Save the line an officer drew (empty list removes it) | `path`: list of `[lat, lng]`, 2 to 500 points inside Lingayen | `{"id":9,"path":[[16.029,120.2205],...]}` | officer |
+| GET | /api/routes/late | Today's routes not done 2 hours after their start | - | `{"day":"Mon","scheduled_today":6,"late":[{"name":"Route 1","collector":"...","minutes_late":45}]}` | officer, enro |
 | POST / DELETE | /api/routes/<id>/done | Mark today's route as finished / undo (route rows also return `done_today`) | `weights`: kg per waste type, saved as collections | 201 `{"route_id":9,"done_on":"2026-12-10","done_at":"07:45"}` | collector (own routes), officer |
 | GET | /api/weather | 7-day forecast (cached) | - | `{"available":true,"days":[...]}` | any |
 | GET | /api/summary?month= | Compliance per purok (optional month YYYY-MM) | - | `[{"barangay":"Maniboc","purok":"Purok 1","diversion_rate":60.8,"status":"compliant"}]` | any |
@@ -277,7 +280,7 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 python -m unittest discover -s tests -v
 ```
 
-184 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+186 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script and the weather service (the external call is mocked: success, timeout, errors, cache). `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 ![Test results](docs/screenshots/11-tests.png)
 

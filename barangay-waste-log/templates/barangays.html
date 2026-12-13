@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Barangays and puroks - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+</head>
+<body>
+{% include "_nav.html" %}
+<main>
+  <h1>Barangays and puroks
+    <span class="qtip" data-tip="Lingayen has 32 barangays. Puroks belong to a barangay. A collector is assigned to a purok through a route (day, time, collector) on the Routes page; a new purok shows 'no collector yet' until you assign one."></span></h1>
+
+  <section class="card">
+    <h2>Barangays, puroks and collectors <span class="sub" id="count"></span></h2>
+    <div class="scroll tall"><table id="t-areas">
+      <thead><tr><th>Barangay</th><th>Purok</th><th>Collector (route day and time)</th><th class="nosort"></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="msg" id="list-msg" role="status"></div>
+  </section>
+  <section class="card">
+    <h2>Add a purok</h2>
+    <div class="grid">
+      <div><label for="p-barangay">Barangay</label><select id="p-barangay"></select></div>
+      <div><label for="p-name">Purok name</label><input id="p-name" placeholder="Purok 9" maxlength="40"></div>
+    </div>
+    <button id="p-save">Add purok</button>
+    <div class="msg" id="p-msg" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>Rename a purok <span class="qtip" data-tip="Example: Purok 3 (Mayor Street Area). Records are safe because they follow the purok, not its name."></span></h2>
+    <div class="grid">
+      <div><label for="rn-barangay">Barangay</label><select id="rn-barangay"></select></div>
+      <div><label for="rn-purok">Purok</label><select id="rn-purok"></select></div>
+      <div><label for="rn-name">New name</label><input id="rn-name" maxlength="40"></div>
+    </div>
+    <button id="rn-save">Rename purok</button>
+    <div class="msg" id="rn-msg" role="status"></div>
+  </section>
+
+</main>
+<script>
+let ROUTES = [];
+
+// One row per purok for barangays that have puroks, so the officer sees who collects there.
+// A purok with no route has no collector yet: the button opens the Routes page with it filled in.
+function draw() {
+  $("count").textContent = "(" + BARANGAYS.length + " barangays, " + PUROKS.length + " puroks)";
+  const rows = [];
+  // barangays with puroks first, then the rest (alphabetical inside each group)
+  [...BARANGAYS.filter((b) => b.puroks > 0), ...BARANGAYS.filter((b) => !b.puroks)].forEach((b) => {
+    const puroks = PUROKS.filter((p) => p.barangay === b.name);
+    if (!puroks.length) {
+      rows.push(`<tr><td><b>${esc(b.name)}</b></td><td><span class="sub">no puroks yet</span></td><td></td><td></td></tr>`);
+      return;
+    }
+    puroks.forEach((p) => {
+      const mine = ROUTES.filter((r) => r.barangay === b.name && r.purok === p.name);
+      const who = mine.filter((r) => r.collector).map((r) => `${esc(r.collector)} <span class="sub">(${esc(r.day)} ${esc(r.time)})</span>`);
+      const link = "/routes?barangay=" + encodeURIComponent(b.name) + "&purok=" + encodeURIComponent(p.name);
+      rows.push(`<tr><td><b>${esc(b.name)}</b></td><td>${esc(p.name)}</td>
+        <td>${who.length ? who.join("<br>") : '<span class="pill bad">no collector yet</span>'}</td>
+        <td><a class="small-link" href="${link}">${who.length ? "Add another route" : "Assign a collector"}</a>
+            <button class="small danger" data-del-purok="${p.id}" data-label="${esc(p.name + ", " + b.name)}" style="margin-left:8px">Delete</button></td></tr>`);
+    });
+  });
+  $("rows").innerHTML = rows.join("");
+}
+async function reload() {
+  const keepB = $("rn-barangay").value, keepA = $("p-barangay").value;
+  [ , ROUTES] = await Promise.all([loadAreas(), getJSON("/api/routes")]);
+  fillBarangays("p-barangay"); if (keepA) $("p-barangay").value = keepA;
+  linkAreaSelects("rn-barangay", "rn-purok", keepB);
+  draw();
+}
+document.addEventListener("click", async (ev) => {
+  const id = ev.target.dataset.delPurok;
+  if (!id || !confirm("Delete " + ev.target.dataset.label + "? Its routes are removed too. This cannot be undone.")) return;
+  const r = await sendMethod("DELETE", "/api/puroks/" + id);
+  report($("list-msg"), r, "Purok deleted.");
+  if (r.ok) reload();
+});
+$("p-save").addEventListener("click", async () => {
+  const r = await sendJSON("/api/puroks", { barangay: $("p-barangay").value, name: $("p-name").value });
+  report($("p-msg"), r, "Purok added. Next: assign a collector to it with the button in the list above.");
+  if (r.ok) { $("p-name").value = ""; reload(); }
+});
+$("rn-save").addEventListener("click", async () => {
+  const hit = PUROKS.find((p) => p.barangay === $("rn-barangay").value && p.name === $("rn-purok").value);
+  if (!hit) { report($("rn-msg"), { ok: false, data: { error: "choose a barangay that has puroks" } }); return; }
+  const r = await sendMethod("PUT", "/api/puroks/" + hit.id, { name: $("rn-name").value });
+  report($("rn-msg"), r, "Purok renamed.");
+  if (r.ok) { $("rn-name").value = ""; reload(); }
+});
+(async () => { await reload(); enableSort($("t-areas")); })();
+</script>
+</body>
+</html>

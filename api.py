@@ -714,6 +714,36 @@ def list_routes():
     return jsonify([{**dict(r), "path": _path_list(r["path"]), "done_today": done.get(r["id"])} for r in rows]), 200
 
 
+# A route counts as late when it is still not marked done this long after its start time.
+LATE_AFTER_MINUTES = 120
+WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+@api.get("/routes/late")
+@roles_required("officer", "enro")
+def late_routes():
+    """Today's routes (Lingayen time) that are more than LATE_AFTER_MINUTES past their start time
+    and not marked done yet, with the collector's phone so the officer can call."""
+    now = datetime.now(MANILA)
+    today, day = now.date().isoformat(), WEEKDAYS[now.weekday()]
+    minutes_now = now.hour * 60 + now.minute
+    with closing(_db()) as conn:
+        rows = conn.execute(ROUTE_SQL + " WHERE r.collection_day = ? AND r.id NOT IN "
+                            "(SELECT route_id FROM route_done WHERE done_on = ?) ORDER BY r.collection_time",
+                            (day, today)).fetchall()
+        scheduled = conn.execute("SELECT COUNT(*) FROM routes WHERE collection_day = ?", (day,)).fetchone()[0]
+    late = []
+    for r in rows:
+        hour, minute = map(int, r["time"].split(":"))
+        behind = minutes_now - (hour * 60 + minute)
+        if behind > LATE_AFTER_MINUTES:
+            late.append({"id": r["id"], "name": r["name"], "barangay": r["barangay"], "purok": r["purok"],
+                         "time": r["time"], "collector": r["collector"], "collector_phone": r["collector_phone"],
+                         "minutes_late": behind - LATE_AFTER_MINUTES})
+    return jsonify({"day": day, "date": today, "now": now.strftime("%H:%M"), "scheduled_today": scheduled,
+                    "late_after_minutes": LATE_AFTER_MINUTES, "late": late}), 200
+
+
 # A drawn route must stay in and around Lingayen (a wrong click far away is refused).
 LINGAYEN_BOX = (15.95, 16.10, 120.10, 120.32)     # south, north, west, east
 MAX_PATH_POINTS = 500
