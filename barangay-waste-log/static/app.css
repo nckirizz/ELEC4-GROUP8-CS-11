@@ -151,3 +151,8 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
 .import-dlg .row button, .import-dlg .row button:not(.small) { width:auto; margin:0; }
 .btn-pair { float:right; display:flex; gap:6px; }
 .btn-pair .csv-btn { float:none; }
+
+/* ---- chat icon next to the name (messages inside EcoTrack) ---- */
+.chat-icon { position:relative; display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:50%; color:#fff; background:rgba(255,255,255,.14); text-decoration:none; flex:0 0 40px; }
+.chat-icon:hover, .chat-icon.on { background:rgba(255,255,255,.28); }
+.chat-badge { position:absolute; top:-4px; right:-6px; min-width:20px; height:20px; padding:0 5px; border-radius:10px; background:#e8382f; color:#fff; font-size:.72rem; font-weight:800; line-height:20px; text-align:center; border:2px solid var(--good); }

@@ -141,6 +141,18 @@ test_csv_with_other_column_names (test_importer.TestReadRows.test_csv_with_other
 test_files_that_cannot_be_imported (test_importer.TestReadRows.test_files_that_cannot_be_imported) ... ok
 test_header_under_a_title_and_total_row_is_skipped (test_importer.TestReadRows.test_header_under_a_title_and_total_row_is_skipped) ... ok
 test_too_many_rows (test_importer.TestReadRows.test_too_many_rows) ... ok
+test_bad_requests (test_messages.TestChat.test_bad_requests) ... ok
+test_collectors_and_enro_message_officers_only (test_messages.TestChat.test_collectors_and_enro_message_officers_only) ... ok
+test_deleting_a_user_removes_his_messages (test_messages.TestChat.test_deleting_a_user_removes_his_messages) ... ok
+test_group_message_lands_in_each_chat (test_messages.TestChat.test_group_message_lands_in_each_chat) ... ok
+test_login_needed (test_messages.TestChat.test_login_needed) ... ok
+test_send_read_and_reply (test_messages.TestChat.test_send_read_and_reply) ... ok
+test_text_is_never_html (test_messages.TestChat.test_text_is_never_html) ... ok
+test_every_page_has_the_icon_and_badge (test_messages.TestChatIcon.test_every_page_has_the_icon_and_badge) ... ok
+test_late_routes_get_one_message_a_day (test_messages.TestRouteMessages.test_late_routes_get_one_message_a_day) ... ok
+test_only_officers_send_bulk_messages (test_messages.TestRouteMessages.test_only_officers_send_bulk_messages) ... ok
+test_reminders_list_each_collectors_routes_once (test_messages.TestRouteMessages.test_reminders_list_each_collectors_routes_once) ... ok
+test_seed_has_chats_and_one_unread_for_officer01 (test_messages.TestSampleChats.test_seed_has_chats_and_one_unread_for_officer01) ... ok
 test_tons_and_unchanged (test_models_db.TestCollectionRecord.test_tons_and_unchanged) ... ok
 test_database_from_the_purok_version_is_rebuilt (test_models_db.TestSchema.test_database_from_the_purok_version_is_rebuilt)
 Older demo databases had a puroks table. They are reset to the new layout. ... ok
@@ -185,25 +197,6 @@ test_meets_minimum_record_counts (test_seed.TestSeed.test_meets_minimum_record_c
 test_second_seed_does_nothing (test_seed.TestSeed.test_second_seed_does_nothing) ... ok
 test_seed_logs_one_real_pipeline_run_with_rejects (test_seed.TestSeed.test_seed_logs_one_real_pipeline_run_with_rejects) ... ok
 test_seeded_data_has_both_statuses (test_seed.TestSeed.test_seeded_data_has_both_statuses) ... ok
-test_late_collectors_are_texted_once_a_day (test_sms.TestLateAndReminderTexts.test_late_collectors_are_texted_once_a_day) ... ok
-test_only_officers_send_bulk_texts (test_sms.TestLateAndReminderTexts.test_only_officers_send_bulk_texts) ... ok
-test_reminders_list_each_collectors_routes (test_sms.TestLateAndReminderTexts.test_reminders_list_each_collectors_routes) ... ok
-test_bad_numbers_raise (test_sms.TestNumbersAndText.test_bad_numbers_raise) ... ok
-test_message_is_trimmed_and_limited (test_sms.TestNumbersAndText.test_message_is_trimmed_and_limited) ... ok
-test_philippine_numbers_become_plus_63 (test_sms.TestNumbersAndText.test_philippine_numbers_become_plus_63) ... ok
-test_provider_needs_its_key (test_sms.TestProviders.test_provider_needs_its_key) ... ok
-test_sample_numbers_are_never_texted_for_real (test_sms.TestProviders.test_sample_numbers_are_never_texted_for_real) ... ok
-test_semaphore_request_and_refusal (test_sms.TestProviders.test_semaphore_request_and_refusal) ... ok
-test_test_mode_sends_nothing (test_sms.TestProviders.test_test_mode_sends_nothing) ... ok
-test_textbee_refusal_and_network_failure (test_sms.TestProviders.test_textbee_refusal_and_network_failure) ... ok
-test_textbee_request (test_sms.TestProviders.test_textbee_request) ... ok
-test_bad_requests (test_sms.TestSmsApi.test_bad_requests) ... ok
-test_live_provider_failure_does_not_crash (test_sms.TestSmsApi.test_live_provider_failure_does_not_crash) ... ok
-test_person_without_number_is_logged_as_failed (test_sms.TestSmsApi.test_person_without_number_is_logged_as_failed) ... ok
-test_send_in_test_mode_is_logged (test_sms.TestSmsApi.test_send_in_test_mode_is_logged) ... ok
-test_who_can_see_and_send (test_sms.TestSmsApi.test_who_can_see_and_send) ... ok
-test_contacts_have_ids_for_the_text_link (test_sms.TestSmsPage.test_contacts_have_ids_for_the_text_link) ... ok
-test_page_and_menu (test_sms.TestSmsPage.test_page_and_menu) ... ok
 test_full_run_saves_rows_and_logs_every_stage (test_store.TestPipelineWithDatabase.test_full_run_saves_rows_and_logs_every_stage) ... ok
 test_saves_rows_without_adding_barangays (test_store.TestStoreStage.test_saves_rows_without_adding_barangays) ... ok
 test_second_run_rejects_already_stored (test_store.TestStoreStage.test_second_run_rejects_already_stored) ... ok
@@ -256,6 +249,6 @@ test_logged_in_gets_200_even_when_open_meteo_is_down (test_weather.TestWeatherAp
 test_needs_login (test_weather.TestWeatherApi.test_needs_login) ... ok
 
 ----------------------------------------------------------------------
-Ran 241 tests in 22.662s
+Ran 234 tests in 24.451s
 
 OK

@@ -51,9 +51,9 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - Routes and schedule per purok with day **and collection time**, the collector and his phone number, and a **route map** (OpenStreetMap through Leaflet) with the garbage truck at the start: the line an officer drew, or a sample line (snapped to roads with OSRM) until one is drawn.
 - Dashboard with stat cards, compliance per barangay and per purok, and the weather card at the top of the collector's home page (collectors are the ones out on the route; the officer and ENRO dashboards stay focused on compliance numbers).
 - **Sort controls** on every table: click a heading or use the "Sort by" box (dashboard, report, collections, violations, routes, barangays, accounts, contacts).
-- **Pages of 10 rows** on every list (collections, violations, routes, barangays, accounts, contacts, dashboard, report, pipeline, SMS log, tests): "Showing 11–20 of 4,341" with Previous, page numbers and Next. Sorting and filters work on all rows, not only the page on screen, and printing shows every row (`paginate()` in `static/app.js`).
+- **Pages of 10 rows** on every list (collections, violations, routes, barangays, accounts, contacts, dashboard, report, pipeline, tests): "Showing 11–20 of 4,341" with Previous, page numbers and Next. Sorting and filters work on all rows, not only the page on screen, and printing shows every row (`paginate()` in `static/app.js`).
 - **Import** next to every Download Excel (officers): choose an `.xlsx` or `.csv` file and the rows are added. The file that Download Excel gives can be edited in Excel and imported back: the title lines and the Total row are skipped, rows already saved are counted and skipped, and every other problem is listed with its row number. Collection imports go through all five pipeline stages and show up in the pipeline run log (`services/importer.py`).
-- **Text messages (SMS)** (officers send, ENRO can read the log; under Manage): one click texts every collector his routes for today, or texts the collectors whose routes are late (each route once a day); the dashboard's late-route card has the same button; an officer can also write his own message to one person, all collectors, the collectors of one barangay, all officers or all ENRO staff (Contacts has a Text link per person). Every text is saved in the SMS log with its status. It sends through TextBee (free, from an Android phone's SIM) or Semaphore (Philippine gateway); without a key it runs in **test mode** (texts are checked and logged but not sent). See section 11.
+- **Messages** (everyone; the chat icon next to your name, with a red number for unread messages): a Messenger-style chat inside EcoTrack. Officers can message anyone, one person or a group (all collectors, the collectors of one barangay, all officers, all ENRO staff); collectors and ENRO staff message officers and reply. Chats refresh every few seconds, show *Sent* or *Seen*, and work in any phone browser: no app, no SMS, no load. Officers also have two one-click buttons: **Today's route reminders** (each collector gets his routes and times, once a day) and **Message late collectors** (also on the dashboard's late-route card; each late route once a day). Collectors see a note on their home page when a new message arrives. Contacts has a Message link for each person.
 - **System tests** page (officers and ENRO, under Manage): shows whether the system PASSED or FAILED its unit tests, with every test and its result, read from `docs/test-results.txt`; an officer can run all tests again on the server (in a separate process with a throw-away database).
 - **One theme on every page**: green and white everywhere, including Architecture, Compare, Pipeline, Report and Accounts (they no longer switch to dark colours when the computer is in dark mode).
 - **Contacts** page: officers, collectors and ENRO with phone numbers (made-up sample numbers).
@@ -80,8 +80,8 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 ![Monthly report](docs/screenshots/04-monthly-report.png)
 ![Pipeline page](docs/screenshots/05-pipeline.png)
 ![Accounts](docs/screenshots/06-accounts.png)
-![Text messages](docs/screenshots/17-sms.png)
 ![Import from Excel](docs/screenshots/18-import.png)
+![Messages](docs/screenshots/17-messages.png)
 
 ## 4. Tech stack
 
@@ -206,10 +206,13 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | GET | /api/collections.xlsx, /api/violations.xlsx | Formatted Excel download (same filters as the lists) | - | `.xlsx` file | any (collectors: own puroks) |
 | POST | /api/collections/import | Import collections from an `.xlsx` or `.csv` (multipart `file`; runs the pipeline) | file | `{"rows":572,"saved":1,"already_saved":570,"rejected":[{"row":7,"reason":"waste_type: unknown waste type"}]}` | officer |
 | POST | /api/violations/import | Import violations (columns Date, Barangay, Purok, Violation, Notes, Status) | file | `{"rows":5,"saved":2,"already_saved":0,"rejected":[...]}` | officer |
-| GET | /api/sms | SMS log (last 500) and the mode (live provider or test mode) | - | `{"status":{"provider":"test","live":false},"messages":[...]}` | officer, enro |
-| POST | /api/sms | Text one or more people (at most 60) | `user_ids`, `message` (up to 320 characters) | `{"sent":0,"test":3,"failed":0,"messages":[...]}` | officer |
-| POST | /api/sms/reminders | Text each collector his routes for today (once a day) | - | `{"test":6,"skipped":0,"day":"Mon"}` | officer |
-| POST | /api/sms/late | Text collectors whose routes are late today (each route once a day) | - | `{"test":2,"skipped":1}` | officer |
+| GET | /api/messages/unread | Unread messages: the number on the chat icon | - | `{"unread":1}` | any |
+| GET | /api/messages | My chats: the other person, last message, unread count | - | `[{"user_id":21,"name":"Elena Garcia","last":"...","unread":1}]` | any |
+| GET | /api/messages/people | Who I can start a chat with | - | `[{"id":21,"name":"...","role":"collector","area":[...]}]` | any |
+| GET | /api/messages/with/<id> | The whole chat with one person (marks it read) | - | `{"with":{...},"messages":[{"body","mine","sent_at","read_at"}]}` | any |
+| POST | /api/messages | Send to one or more people (one copy each, at most 60) | `to` (ids), `body` (up to 1,000 characters) | 201 `{"sent":3}` | any (collectors and ENRO: to officers only) |
+| POST | /api/messages/reminders | Each collector with routes today gets his routes (once a day) | - | `{"sent":20,"skipped":0,"day":"Mon"}` | officer |
+| POST | /api/messages/late | Message collectors whose routes are late today (once a day per route) | - | `{"sent":2,"skipped":1}` | officer |
 | GET | /api/tests | Saved unit test results and the last run from the page | - | `{"saved":{"ran":234,"result":"passed","tests":[...]}}` | officer, enro |
 | POST | /api/tests/run | Run all unit tests on the server (background; 409 if already running) | - | 202 `{"running":true}` | officer |
 | GET | /api/reports/monthly.xlsx?month= | Monthly report as an Excel workbook (4 sheets) | - | `.xlsx` file | officer, enro |
@@ -230,8 +233,6 @@ Base path `/api`. All bodies and answers are JSON. Errors always look like `{"er
 | Open-Meteo | https://open-meteo.com | 7-day weather forecast for Lingayen, shown on the collector's home page | No key |
 | OpenStreetMap tiles | https://www.openstreetmap.org | Background map tiles for the route map (loaded by the visitor's browser through Leaflet) | No key |
 | OSRM demo router | https://project-osrm.org | Road path for the sample route line, so it follows real roads; a dashed straight line is shown if it is unreachable | No key |
-| TextBee SMS gateway | https://textbee.dev | Sends the SMS from an Android phone's SIM (route reminders, late routes, officer messages) | Free API key (`TEXTBEE_API_KEY`) |
-| Semaphore SMS (optional) | https://semaphore.co | The same, through a Philippine SMS gateway (paid credits) | `SEMAPHORE_API_KEY` |
 
 The call has a 5 second timeout, a 30-minute cache and a friendly message if it fails (`services/weather.py`). Render shares outgoing addresses, so Open-Meteo sometimes answers HTTP 429 there; the dashboard then calls Open-Meteo from the visitor's browser instead. No payment provider is used: this system does not collect money.
 
@@ -261,21 +262,10 @@ Copy `.env.example` to `.env` (never commit `.env`).
 | `WEATHER_LAT` | Latitude for the forecast | `16.0214` |
 | `WEATHER_LON` | Longitude for the forecast | `120.2316` |
 | `WEATHER_PLACE` | Place name shown on the card | `Lingayen, Pangasinan` |
-| `SMS_PROVIDER` | `textbee`, `semaphore`, or empty for test mode (texts logged, not sent) | `textbee` |
-| `TEXTBEE_API_KEY` | API key from the TextBee dashboard | (secret) |
-| `TEXTBEE_DEVICE_ID` | Optional: which registered phone sends | (from the dashboard) |
-| `SEMAPHORE_API_KEY` / `SEMAPHORE_SENDER` | Only for Semaphore | (secret) / `ECOTRACK` |
-
-**Turning on real SMS for free (TextBee):**
-
-1. Create an account at https://textbee.dev and install the TextBee app on an Android phone with a SIM and load.
-2. In the app, log in and register the phone; in the TextBee dashboard, create an API key.
-3. On Render: Environment, add `SMS_PROVIDER=textbee` and `TEXTBEE_API_KEY=<your key>`, then save (Render restarts the app). Locally, put the same two lines in `.env`.
-4. The sample accounts have made-up numbers (0900 000 ...) and are never texted for real. Edit one account in Manage, Accounts and put a real number on it (for example your own), then send it a text from Manage, Text messages. The SMS page shows "Live" at the top when it is on.
 
 ## 12. Database setup and sample data
 
-Tables (`schema.sql`): `users`, `barangays`, `puroks`, `routes`, `route_done`, `collections`, `violations`, `pipeline_runs`, `pipeline_rejects`, `sms_log`. A purok belongs to a barangay; collections, violations and routes point at a purok.
+Tables (`schema.sql`): `users`, `barangays`, `puroks`, `routes`, `route_done`, `collections`, `violations`, `pipeline_runs`, `pipeline_rejects`, `messages`. A purok belongs to a barangay; collections, violations and routes point at a purok.
 
 ```mermaid
 erDiagram
@@ -314,7 +304,7 @@ The purok names and counts are made up for the demo (Lingayen's real purok lists
 python -m unittest discover -s tests -v
 ```
 
-241 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script, the Excel export and import, the weather service and the SMS service (every outside call is mocked with `unittest.mock.patch`: success, refusal, timeout, cache), the System tests page and the one-theme rule. `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+234 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script, the Excel export and import, the weather service (the outside call is mocked with `unittest.mock.patch`: success, refusal, timeout, cache), the messages (who may message whom, unread counts, reminders and late-route messages once a day), the System tests page and the one-theme rule. `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 The saved output is `docs/test-results.txt`, made with the command from the requirements:
 

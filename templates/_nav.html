@@ -4,14 +4,14 @@
 {% set admin_label = "Manage" %}
 {% if role == "officer" %}
   {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "Routes"), ("/report", "Report"), ("/contacts", "Contacts")] %}
-  {% set admin = [("/barangays", "Barangays and puroks"), ("/pipeline", "Data pipeline"), ("/users", "Accounts"), ("/sms", "Text messages (SMS)"), ("/tests", "System tests")] %}
+  {% set admin = [("/barangays", "Barangays and puroks"), ("/pipeline", "Data pipeline"), ("/users", "Accounts"), ("/tests", "System tests")] %}
   {% set role_label = "Officer" %}
 {% elif role == "collector" %}
   {% set links = [("/", "Home"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "My routes"), ("/contacts", "Contacts")] %}
   {% set role_label = "Collector" %}
 {% elif role == "enro" %}
   {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/report", "Report"), ("/contacts", "Contacts")] %}
-  {% set admin = [("/pipeline", "Data pipeline"), ("/sms", "Text messages (SMS)"), ("/tests", "System tests")] %}
+  {% set admin = [("/pipeline", "Data pipeline"), ("/tests", "System tests")] %}
   {% set admin_label = "More" %}
   {% set role_label = "ENRO" %}
 {% else %}
@@ -41,6 +41,10 @@
     </nav>
     <div class="nav-right">
       {% if role %}
+        <a class="chat-icon{% if request.path == '/messages' %} on{% endif %}" href="/messages" title="Messages" aria-label="Messages">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><circle cx="8" cy="10.5" r="1.4" fill="#16994a"/><circle cx="12" cy="10.5" r="1.4" fill="#16994a"/><circle cx="16" cy="10.5" r="1.4" fill="#16994a"/></svg>
+          <span class="chat-badge" id="chat-badge" hidden>0</span>
+        </a>
         <span class="who-text"><b id="who">{{ session.get("name") }}</b> &middot; {{ role_label }}</span>
         <button id="logout" type="button">Log out</button>
       {% else %}
@@ -51,6 +55,23 @@
 </header>
 <script>
 (function () {
+  // The red number on the chat icon: asked every 30 seconds, and again when the tab comes back.
+  var badge = document.getElementById("chat-badge");
+  async function unread() {
+    if (!badge || document.hidden) return;
+    try {
+      var r = await fetch("/api/messages/unread");
+      if (!r.ok) return;
+      var n = (await r.json()).unread;
+      badge.textContent = n > 99 ? "99+" : n;
+      badge.hidden = !n;
+      badge.parentElement.setAttribute("aria-label", n ? "Messages, " + n + " unread" : "Messages");
+      document.title = document.title.replace(/^\(\d+\+?\) /, "") ;
+      if (n) document.title = "(" + n + ") " + document.title;
+    } catch (e) { /* offline for a moment: try again next time */ }
+  }
+  window.refreshUnread = unread;
+  if (badge) { unread(); setInterval(unread, 30000); document.addEventListener("visibilitychange", unread); }
   var b = document.getElementById("logout");
   if (b) b.addEventListener("click", async function () {
     await fetch("/api/logout", { method: "POST" });

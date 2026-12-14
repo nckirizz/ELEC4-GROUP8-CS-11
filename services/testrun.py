@@ -3,7 +3,7 @@
 The saved result is docs/test-results.txt, made with the command from the requirements:
     python -m unittest discover -s tests -v 2> docs/test-results.txt
 An officer can also run the tests again from the page. They run in a separate process with a
-throw-away database (never the live one) and with SMS in test mode, in a background thread so
+throw-away database (never the live one), in a background thread so
 the page does not time out; the page asks every few seconds whether they are done.
 """
 import os
@@ -89,7 +89,7 @@ def run_tests(timeout=TIMEOUT_SECONDS):
     """Run the whole suite in a new process; return its output text (what -v prints)."""
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "DATABASE_PATH": os.path.join(tmp, "tests.db"), "SEED_DEMO_DATA": "0",
-               "SMS_PROVIDER": "", "PYTHONDONTWRITEBYTECODE": "1"}
+               "PYTHONDONTWRITEBYTECODE": "1"}
         done = subprocess.run(COMMAND, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
     return done.stderr + done.stdout
 

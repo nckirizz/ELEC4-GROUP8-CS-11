@@ -22,7 +22,7 @@
 <body class="{{ session.get('role', '') }}">
 {% include "_nav.html" %}
 <main>
-  <h1>System tests <span class="qtip" data-tip="The automated unit tests (Python unittest) check the pipeline, the API, permissions, imports, SMS and more. PASSED means every test passed."></span></h1>
+  <h1>System tests <span class="qtip" data-tip="The automated unit tests (Python unittest) check the pipeline, the API, permissions, imports, messages and more. PASSED means every test passed."></span></h1>
   <p class="sub">Results of <code>python -m unittest discover -s tests -v</code>, saved in <code>docs/test-results.txt</code> as the case study requirements ask.</p>
 
   <div class="verdict" id="verdict"><span class="big">...</span><p>Loading the results...</p></div>
@@ -36,7 +36,7 @@
 
   <section class="card officer-only">
     <h2>Run the tests again</h2>
-    <p class="sub" style="margin-top:0">Runs every test on this server with a throw-away database (the real records are not touched) and SMS in test mode. It can take a minute or two on the free server.</p>
+    <p class="sub" style="margin-top:0">Runs every test on this server with a throw-away database (the real records are not touched). It can take a minute or two on the free server.</p>
     <div class="run-row"><button type="button" id="run">&#9654; Run all tests now</button><span class="sub" id="run-msg"></span></div>
   </section>
 

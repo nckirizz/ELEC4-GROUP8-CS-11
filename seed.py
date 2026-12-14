@@ -162,6 +162,28 @@ def _seed_all(conn):
             (when.isoformat(), rng.choice(purok_ids), rng.choice(VIOLATIONS),
              rng.choice(NOTES), rng.choice(ids["officer"]), int(rng.random() < 0.4)))
 
+    _seed_messages(conn, ids)
+
+
+# A few sample chats, so the Messages page and the chat icon have something to show. The last
+# message from collector01 to officer01 is left unread, so officer01 sees the red number.
+SAMPLE_CHATS = [
+    ("officer", 0, "collector", 0, "2026-12-10 06:02:00", "Good morning! Please check Purok 2 today, the residents said the bin is full.", "chat"),
+    ("collector", 0, "officer", 0, "2026-12-10 06:15:00", "Noted po. I will pass there after Purok 1.", "chat"),
+    ("officer", 0, "collector", 1, "2026-12-11 05:20:00", "No collection on Monday because of the barangay fiesta parade. Move it to Tuesday.", "chat"),
+    ("collector", 1, "officer", 0, "2026-12-11 07:40:00", "Okay po, Tuesday.", "chat"),
+    ("enro", 0, "officer", 0, "2026-12-11 13:05:00", "Please send the November report before Friday. Thank you.", "chat"),
+    ("officer", 0, "enro", 0, "2026-12-11 13:30:00", "Yes po, I will download it from EcoTrack and send it tomorrow.", "chat"),
+    ("collector", 0, "officer", 0, "2026-12-12 09:10:00", "The truck has a flat tire, I will be late for the 08:30 route.", "chat"),
+]
+
+
+def _seed_messages(conn, ids):
+    for from_role, from_n, to_role, to_n, when, body, kind in SAMPLE_CHATS:
+        read = None if (from_role, from_n) == ("collector", 0) and when.startswith("2026-12-12") else when
+        conn.execute("INSERT INTO messages (sender_id, recipient_id, body, kind, sent_at, read_at) VALUES (?, ?, ?, ?, ?, ?)",
+                     (ids[from_role][from_n], ids[to_role][to_n], body, kind, when, read))
+
 
 def puroks_for_count(conn, name):
     """Number of puroks the barangay has now (8 for the first four sample barangays)."""

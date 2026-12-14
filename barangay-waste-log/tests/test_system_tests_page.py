@@ -80,7 +80,7 @@ class TestRunner(unittest.TestCase):
             self.assertEqual(testrun.run_tests(), SAMPLE)
         env = run.call_args.kwargs["env"]
         self.assertNotEqual(env["DATABASE_PATH"], "waste.db")
-        self.assertEqual((env["SEED_DEMO_DATA"], env["SMS_PROVIDER"]), ("0", ""))
+        self.assertEqual(env["SEED_DEMO_DATA"], "0")
         self.assertEqual(run.call_args.args[0][-5:], ["unittest", "discover", "-s", "tests", "-v"])
 
 
@@ -128,7 +128,7 @@ class TestPagesOfTen(unittest.TestCase):
         self.assertIn("const PAGE_SIZE = 10;", js)
         self.assertIn("const pager = paginate(table);", js)           # enableSort adds the pager
         self.assertIn("tr.pg-off", (ROOT / "static" / "app.css").read_text(encoding="utf-8"))
-        for name in ("collections", "violations", "contacts", "users", "barangays", "routes", "sms", "tests"):
+        for name in ("collections", "violations", "contacts", "users", "barangays", "routes", "tests"):
             self.assertIn("enableSort(", (ROOT / "templates" / f"{name}.html").read_text(encoding="utf-8"), name)
 
 
