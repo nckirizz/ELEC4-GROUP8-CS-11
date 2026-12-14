@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System tests - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+  <style>
+    .verdict { display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-radius:var(--radius); padding:16px 20px; margin:10px 0 16px; border:1px solid var(--line); background:var(--card); }
+    .verdict.passed { background:var(--good-soft); border-color:var(--good); }
+    .verdict.failed { background:var(--bad-soft); border-color:var(--bad); }
+    .verdict .big { font-size:2rem; font-weight:900; letter-spacing:.02em; }
+    .verdict.passed .big { color:var(--good); } .verdict.failed .big { color:var(--bad); }
+    .verdict p { margin:0; color:var(--muted); }
+    .cmd { display:block; background:#12301d; color:#dcf5e4; border-radius:10px; padding:10px 14px; font-size:.9rem; overflow-x:auto; white-space:nowrap; }
+    .run-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .run-row button:not(.small) { width:auto; margin:0; }
+    .officer-only { display:none; } body.officer .officer-only { display:block; }
+  </style>
+</head>
+<body class="{{ session.get('role', '') }}">
+{% include "_nav.html" %}
+<main>
+  <h1>System tests <span class="qtip" data-tip="The automated unit tests (Python unittest) check the pipeline, the API, permissions, imports, SMS and more. PASSED means every test passed."></span></h1>
+  <p class="sub">Results of <code>python -m unittest discover -s tests -v</code>, saved in <code>docs/test-results.txt</code> as the case study requirements ask.</p>
+
+  <div class="verdict" id="verdict"><span class="big">...</span><p>Loading the results...</p></div>
+
+  <div class="kpis">
+    <div class="kpi"><span>Tests run</span><b id="k-ran">-</b></div>
+    <div class="kpi good"><span>Passed</span><b id="k-pass">-</b></div>
+    <div class="kpi bad"><span>Failed or errors</span><b id="k-fail">-</b></div>
+    <div class="kpi"><span>Time</span><b id="k-time">-</b></div>
+  </div>
+
+  <section class="card officer-only">
+    <h2>Run the tests again</h2>
+    <p class="sub" style="margin-top:0">Runs every test on this server with a throw-away database (the real records are not touched) and SMS in test mode. It can take a minute or two on the free server.</p>
+    <div class="run-row"><button type="button" id="run">&#9654; Run all tests now</button><span class="sub" id="run-msg"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Every test <span class="sub" id="shown"></span></h2>
+    <div class="toolbar">
+      <div><label for="f-file">Test file</label><select id="f-file"><option value="">All files</option></select></div>
+      <div><label for="f-status">Result</label><select id="f-status"><option value="">All results</option><option value="passed">Passed</option><option value="failed">Failed</option><option value="error">Error</option><option value="skipped">Skipped</option></select></div>
+    </div>
+    <div class="scroll"><table id="t-tests">
+      <thead><tr><th>Test file</th><th>Group</th><th>Test</th><th>Result</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4">Loading...</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>Run them yourself</h2>
+    <code class="cmd">python -m unittest discover -s tests -v</code>
+    <p class="sub">Save the output for the documentation: <code>python -m unittest discover -s tests -v 2&gt; docs/test-results.txt</code></p>
+  </section>
+</main>
+<script>
+const PILL = { passed: '<span class="pill ok">Passed</span>', failed: '<span class="pill bad">Failed</span>', error: '<span class="pill bad">Error</span>', skipped: '<span class="pill muted">Skipped</span>' };
+let RESULT = null, timer = null;
+const words = (name) => name.replace(/^test_?/, "").replace(/_/g, " ");
+
+function show(result, note) {
+  RESULT = result;
+  const bad = result.failed + result.errors;
+  const ok = result.result === "passed";
+  $("verdict").className = "verdict " + (ok ? "passed" : "failed");
+  $("verdict").innerHTML = `<span class="big">${ok ? "&#10003; PASSED" : "&#10007; FAILED"}</span>
+    <p>${ok ? `All ${result.ran} tests passed.` : `${bad} of ${result.ran} tests did not pass.`} ${esc(note)}</p>`;
+  $("k-ran").textContent = result.ran;
+  $("k-pass").textContent = result.passed;
+  $("k-fail").textContent = bad;
+  $("k-time").textContent = result.seconds.toFixed(1) + " s";
+  const files = [...new Set(result.tests.map((t) => t.file))].sort();
+  const keep = $("f-file").value;
+  $("f-file").innerHTML = '<option value="">All files</option>' + files.map((f) => `<option>${esc(f)}</option>`).join("");
+  $("f-file").value = files.includes(keep) ? keep : "";
+  draw();
+}
+
+function draw() {
+  if (!RESULT) return;
+  const f = $("f-file").value, s = $("f-status").value;
+  const list = RESULT.tests.filter((t) => (!f || t.file === f) && (!s || t.status === s));
+  $("shown").textContent = `(${list.length})`;
+  $("rows").innerHTML = list.length ? list.map((t) => `<tr><td>${esc(t.file)}.py</td><td>${esc(t.group)}</td>
+      <td>${esc(words(t.name))}<br><span class="sub"><code>${esc(t.name)}</code></span></td><td>${PILL[t.status] || esc(t.status)}</td></tr>`).join("")
+    : '<tr><td colspan="4">No tests match.</td></tr>';
+}
+
+async function load() {
+  const d = await getJSON("/api/tests");
+  const live = d.live;
+  if (live.running) {
+    $("run-msg").textContent = "Running since " + live.started_at + "...";
+    $("run").disabled = true;
+    clearTimeout(timer); timer = setTimeout(load, 3000);
+  } else {
+    $("run").disabled = false;
+    if (live.error) $("run-msg").textContent = "The run stopped: " + live.error;
+  }
+  if (live.result) {
+    show(live.result, `Run on this server at ${live.result.when} (Lingayen time).`);
+    if (!live.running) $("run-msg").textContent = `Finished at ${live.result.when}.`;
+  } else if (d.saved) {
+    show(d.saved, `Saved result from ${d.saved.source}, ${d.saved.when}.`);
+  } else {
+    $("verdict").innerHTML = '<span class="big">?</span><p>No saved results yet. Run the tests with the command below.</p>';
+  }
+}
+
+$("f-file").addEventListener("change", draw);
+$("f-status").addEventListener("change", draw);
+$("run").addEventListener("click", async () => {
+  const r = await sendJSON("/api/tests/run", {});
+  if (!r.ok && r.status !== 409) { $("run-msg").textContent = r.data.error || "Could not start the tests."; return; }
+  load();
+});
+(async () => { await load(); enableSort($("t-tests")); })();
+</script>
+</body>
+</html>

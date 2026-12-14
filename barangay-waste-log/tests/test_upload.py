@@ -1,7 +1,9 @@
+import gc
 import io
 import os
 import tempfile
 import unittest
+import warnings
 
 from app import create_app
 from auth import add_user
@@ -78,7 +80,12 @@ class TestUpload(unittest.TestCase):
 
     def test_oversized_upload_is_413_json(self):
         data = {"file": (io.BytesIO(b"a" * (1024 * 1024 + 10)), "big.csv")}
-        res = self.client.post("/api/pipeline/upload", data=data, content_type="multipart/form-data")
+        # The refused body sits in a temporary file inside Werkzeug's test client, which it never
+        # closes when the app stops at 413. Collect it here so its warning does not clutter the output.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", ResourceWarning)
+            res = self.client.post("/api/pipeline/upload", data=data, content_type="multipart/form-data")
+            gc.collect()
         self.assertEqual(res.status_code, 413)
         self.assertIn("too large", res.get_json()["error"])
 

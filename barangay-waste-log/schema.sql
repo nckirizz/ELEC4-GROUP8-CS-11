@@ -88,3 +88,19 @@ CREATE TABLE IF NOT EXISTS route_done (
     done_by INTEGER REFERENCES users(id),
     UNIQUE (route_id, done_on)
 );
+
+-- Every text message EcoTrack sends (or would send, in test mode). Names are kept as text so
+-- the log stays readable after an account is deleted.
+CREATE TABLE IF NOT EXISTS sms_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sent_at TEXT NOT NULL,
+    to_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'manual' CHECK (kind IN ('manual', 'reminder', 'late')),
+    route_id INTEGER,
+    provider TEXT NOT NULL DEFAULT 'test',
+    status TEXT NOT NULL CHECK (status IN ('sent', 'test', 'failed')),
+    detail TEXT NOT NULL DEFAULT '',
+    sent_by TEXT NOT NULL DEFAULT ''
+);

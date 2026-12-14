@@ -1,15 +1,18 @@
 {# Shared top bar. The menu depends on the logged-in role, so each role only sees what it can use. #}
 {% set role = session.get("role") %}
 {% set admin = [] %}
+{% set admin_label = "Manage" %}
 {% if role == "officer" %}
   {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "Routes"), ("/report", "Report"), ("/contacts", "Contacts")] %}
-  {% set admin = [("/barangays", "Barangays and puroks"), ("/pipeline", "Data pipeline"), ("/users", "Accounts")] %}
+  {% set admin = [("/barangays", "Barangays and puroks"), ("/pipeline", "Data pipeline"), ("/users", "Accounts"), ("/sms", "Text messages (SMS)"), ("/tests", "System tests")] %}
   {% set role_label = "Officer" %}
 {% elif role == "collector" %}
   {% set links = [("/", "Home"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "My routes"), ("/contacts", "Contacts")] %}
   {% set role_label = "Collector" %}
 {% elif role == "enro" %}
   {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/report", "Report"), ("/contacts", "Contacts")] %}
+  {% set admin = [("/pipeline", "Data pipeline"), ("/sms", "Text messages (SMS)"), ("/tests", "System tests")] %}
+  {% set admin_label = "More" %}
   {% set role_label = "ENRO" %}
 {% else %}
   {% set links = [] %}
@@ -22,7 +25,7 @@
       {% for href, label in links %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
       {% if admin %}
       <details>
-        <summary{% if request.path in admin | map("first") | list %} class="current"{% endif %}>Manage</summary>
+        <summary{% if request.path in admin | map("first") | list %} class="current"{% endif %}>{{ admin_label }}</summary>
         <div class="menu">
           {% for href, label in admin %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
         </div>

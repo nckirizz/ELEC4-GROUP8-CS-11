@@ -4,35 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Users - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
   <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
-    .sub { color:var(--muted); margin:0 0 16px; }
-    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
-    .top a { color:var(--good); text-decoration:none; font-weight:600; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    table { width:100%; border-collapse:collapse; font-size:.9rem; }
-    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
-    .scroll { overflow-x:auto; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    .grid { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
     label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
-    input, select, button { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font:inherit; }
-    button { cursor:pointer; } button.primary { background:var(--good); color:#fff; border:0; font-weight:600; margin-top:10px; }
-    button.small { width:auto; padding:4px 10px; margin-right:4px; background:var(--card); }
-    button.danger { color:var(--bad); border-color:var(--bad); }
-    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; } .err { color:var(--bad); } .ok { color:var(--good); }
-    dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; width:min(440px,92vw); }
-    dialog::backdrop { background:rgba(0,0,0,.5); }
+    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; }
+    dialog { width:min(440px,92vw); } dialog::backdrop { background:rgba(0,0,0,.5); }
     .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
     td:first-child { white-space:nowrap; }
   </style>
-  <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js"></script>
 </head>
 <body>
