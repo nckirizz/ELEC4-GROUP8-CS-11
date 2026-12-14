@@ -36,7 +36,7 @@
 
   <section class="card">
     <h2>{{ "Violations in my puroks" if session.get("role") == "collector" else "All violations" }} <span class="sub" id="count"></span>
-      <button type="button" class="small csv-btn" id="xlsx">&#11015; Download Excel</button></h2>
+      <span class="btn-pair no-print">{% if session.get("role") == "officer" %}<button type="button" class="small csv-btn" id="import">&#11014; Import</button>{% endif %}<button type="button" class="small csv-btn" id="xlsx">&#11015; Download Excel</button></span></h2>
     <div class="toolbar">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
       <div><label for="f-status">Status</label>
@@ -108,6 +108,7 @@ $("ev-save").onclick = async () => {
   $("dlg").close(); report($("t-msg"), res, "Violation updated."); load();
 };
 
+setupImport("import", "/api/violations/import", "Date, Barangay, Purok, Violation, Notes (optional), Status (optional)", () => load());
 $("xlsx").addEventListener("click", () => {
   const q = new URLSearchParams();
   if ($("f-barangay").value) q.set("barangay", $("f-barangay").value);

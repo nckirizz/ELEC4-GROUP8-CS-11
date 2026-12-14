@@ -112,6 +112,7 @@ function enableSort(table, defaults) {
     });
     select.value = String(state.col);
     dirBtn.textContent = state.dir > 0 ? "A to Z (low to high)" : "Z to A (high to low)";
+    if (table._pager) table._pager.render();
     watch();
   }
 
@@ -123,9 +124,69 @@ function enableSort(table, defaults) {
     h.addEventListener("click", go);
     h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
   });
-  select.addEventListener("change", () => { state.col = Number(select.value); apply(); });
-  dirBtn.addEventListener("click", () => { state.dir = -state.dir; apply(); });
+  select.addEventListener("change", () => { state.col = Number(select.value); pager.first(); apply(); });
+  dirBtn.addEventListener("click", () => { state.dir = -state.dir; pager.first(); apply(); });
+  heads.forEach((h) => h.addEventListener("click", () => pager.first(), true));
+  const pager = paginate(table);
   apply();
+}
+
+/* ---- pages of 10 ----------------------------------------------------------------------------
+   paginate(table) shows 10 rows at a time with Previous / page numbers / Next under the table.
+   Rows are only hidden (the class pg-off), never removed, so sorting, filters and the Excel
+   download still see every record. A row with the class pg-child (an expandable details row)
+   stays with the row above it. When the page redraws the rows, the pager starts again at page 1
+   if the number of rows changed. Printing shows every row. */
+const PAGE_SIZE = 10;
+
+function paginate(table, size) {
+  if (table._pager) return table._pager;
+  size = size || PAGE_SIZE;
+  const body = table.tBodies[0];
+  const bar = document.createElement("nav");
+  bar.className = "pager no-print";
+  bar.setAttribute("aria-label", "Table pages");
+  (table.closest(".scroll") || table).after(bar);
+  const st = { page: 1, count: -1 };
+  const mains = () => [...body.rows].filter((r) => !r.classList.contains("pg-child"));
+
+  function render() {
+    const rows = mains(), total = rows.length, pages = Math.max(1, Math.ceil(total / size));
+    if (total !== st.count) { if (st.count !== -1) st.page = 1; st.count = total; }
+    st.page = Math.min(Math.max(1, st.page), pages);
+    const start = (st.page - 1) * size, end = start + size;
+    let off = false, i = -1;
+    [...body.rows].forEach((r) => {
+      if (!r.classList.contains("pg-child")) { i += 1; off = total > size && (i < start || i >= end); }
+      r.classList.toggle("pg-off", off);
+    });
+    if (total <= size) { bar.hidden = true; bar.innerHTML = ""; return; }
+    bar.hidden = false;
+    const nums = [];
+    for (let n = 1; n <= pages; n++) {
+      if (n === 1 || n === pages || Math.abs(n - st.page) <= 1) nums.push(n);
+      else if (nums[nums.length - 1] !== "...") nums.push("...");
+    }
+    bar.innerHTML = `<span class="pg-info">Showing ${start + 1}&ndash;${Math.min(end, total)} of ${total}</span>
+      <button type="button" class="small" data-pg="${st.page - 1}" ${st.page === 1 ? "disabled" : ""}>&lsaquo; Previous</button>
+      ${nums.map((n) => n === "..." ? '<span class="pg-gap">&hellip;</span>'
+        : `<button type="button" class="small pg-num${n === st.page ? " on" : ""}" data-pg="${n}" ${n === st.page ? 'aria-current="page"' : ""}>${n}</button>`).join("")}
+      <button type="button" class="small" data-pg="${st.page + 1}" ${st.page === pages ? "disabled" : ""}>Next &rsaquo;</button>`;
+  }
+
+  bar.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-pg]");
+    if (!b || b.disabled) return;
+    st.page = Number(b.dataset.pg);
+    render();
+    const wrap = table.closest(".scroll");
+    if (wrap) wrap.scrollTop = 0;
+    if (bar.getBoundingClientRect().top < 0 || table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: "start" });
+  });
+  new MutationObserver(render).observe(body, { childList: true });
+  table._pager = { render, first: () => { st.page = 1; } };
+  render();
+  return table._pager;
 }
 
 /* ---- small things ---------------------------------------------------------------------------- */
@@ -162,4 +223,52 @@ document.addEventListener("DOMContentLoaded", () => {
 // Today's date as YYYY-MM-DD in the visitor's own time zone (for date inputs).
 function todayISO() {
   return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+/* ---- Import (the other half of Download Excel) ----------------------------------------------
+   setupImport("import-btn", "/api/collections/import", "Date, Barangay, Purok, Waste type, Weight", reload)
+   opens a small window to choose an .xlsx or .csv file, sends it, and lists any rejected rows. */
+function setupImport(buttonId, url, columns, onDone) {
+  const btn = $(buttonId);
+  if (!btn) return;
+  const dlg = document.createElement("dialog");
+  dlg.className = "import-dlg";
+  dlg.innerHTML = `<h2>Import from Excel or CSV</h2>
+    <p class="sub">Choose an <b>.xlsx</b> or <b>.csv</b> file with the columns <b>${esc(columns)}</b>.
+      The easiest way: click <b>Download Excel</b>, add or change rows in Excel, save, then import it here.
+      Rows that are already saved are skipped, and every row is checked the same way as the form.</p>
+    <label for="${buttonId}-file">File</label>
+    <input type="file" id="${buttonId}-file" accept=".xlsx,.csv">
+    <div class="msg" role="status"></div>
+    <div class="imp-result"></div>
+    <div class="row"><button type="button" class="primary imp-go">Import file</button><button type="button" class="small imp-close">Close</button></div>`;
+  document.body.appendChild(dlg);
+  const input = dlg.querySelector("input"), msg = dlg.querySelector(".msg"), out = dlg.querySelector(".imp-result"), go = dlg.querySelector(".imp-go");
+  btn.addEventListener("click", () => { input.value = ""; msg.textContent = ""; out.innerHTML = ""; dlg.showModal(); });
+  dlg.querySelector(".imp-close").addEventListener("click", () => dlg.close());
+  go.addEventListener("click", async () => {
+    const file = input.files[0];
+    out.innerHTML = "";
+    if (!file) { msg.className = "msg err"; msg.textContent = "Choose a file first."; return; }
+    const form = new FormData();
+    form.append("file", file);
+    msg.className = "msg"; msg.textContent = "Importing...";
+    go.disabled = true;
+    let res, data = {};
+    try { res = await fetch(url, { method: "POST", body: form }); data = await res.json(); }
+    catch (e) { res = { ok: false }; data = { error: "The import could not be sent. Check your connection." }; }
+    go.disabled = false;
+    if (res.status === 401) { window.location = "/login"; return; }
+    if (!res.ok) { msg.className = "msg err"; msg.textContent = data.error || "The file could not be imported."; return; }
+    msg.className = "msg " + (data.saved || !data.rejected_total ? "ok" : "err");
+    msg.textContent = `${data.saved} new row(s) saved from ${data.file} (${data.rows} rows in the file).`
+      + (data.already_saved ? ` ${data.already_saved} were already saved, so they were skipped.` : "")
+      + (data.rejected_total ? ` ${data.rejected_total} had a problem:` : " No problems found.");
+    if (data.rejected_total) {
+      out.innerHTML = `<div class="scroll"><table><thead><tr><th>Row in file</th><th>Problem</th></tr></thead><tbody>${
+        data.rejected.map((r) => `<tr><td>${r.row ?? "-"}</td><td>${esc(r.reason)}</td></tr>`).join("")}</tbody></table></div>`;
+      paginate(out.querySelector("table"));
+    }
+    if (data.saved && onDone) onDone();
+  });
 }

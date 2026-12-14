@@ -16,7 +16,7 @@ from pipeline.clean import CleanStage
 from pipeline import process as process_helpers
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
 from pipeline.store import StoreStage
-from services import excel, weather
+from services import excel, importer, sms, testrun, weather
 from pipeline.run import run_pipeline
 from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date, today_in_lingayen
 
@@ -318,6 +318,32 @@ def list_violations():
     return jsonify([dict(r) for r in rows]), 200
 
 
+def _check_new_violation(conn, data):
+    """Check one new violation (from the form or an import row).
+    Returns (fields, None) when it is fine, or (None, reason) when it is not."""
+    barangay = _name(data.get("barangay", ""))
+    purok = _purok_name(data.get("purok", ""))
+    kind = str(data.get("violation_type", "")).strip()
+    description = str(data.get("description", "") or "").strip()
+    recorded_on = str(data.get("recorded_on", "")).strip()
+
+    if not barangay or not purok or not kind or not recorded_on:
+        return None, "barangay, purok, violation_type and recorded_on are required"
+    if len(kind) > 60 or len(description) > 200:
+        return None, "violation_type max 60 characters, description max 200"
+    try:
+        when = parse_date(recorded_on)
+    except ValueError:
+        return None, "recorded_on is not a valid date"
+    if when > today_in_lingayen():
+        return None, "recorded_on is in the future"
+    found = _purok_id(conn, barangay, purok)
+    if found is None:
+        return None, "unknown barangay or purok"
+    return {"recorded_on": when.isoformat(), "purok_id": found, "barangay": barangay, "purok": purok,
+            "violation_type": kind, "description": description}, None
+
+
 @api.post("/violations")
 @roles_required("collector", "officer")
 def add_violation():
@@ -328,35 +354,86 @@ def add_violation():
     if error:
         return _error(error, 403)
 
-    barangay = _name(data.get("barangay", ""))
-    purok = _purok_name(data.get("purok", ""))
-    kind = str(data.get("violation_type", "")).strip()
-    description = str(data.get("description", "")).strip()
-    recorded_on = str(data.get("recorded_on", "")).strip()
-
-    if not barangay or not purok or not kind or not recorded_on:
-        return _error("barangay, purok, violation_type and recorded_on are required", 400)
-    if len(kind) > 60 or len(description) > 200:
-        return _error("violation_type max 60 characters, description max 200", 400)
-    try:
-        when = parse_date(recorded_on)
-    except ValueError:
-        return _error("recorded_on is not a valid date", 400)
-    if when > today_in_lingayen():
-        return _error("recorded_on is in the future", 400)
-    recorded_on = when.isoformat()
-
     with closing(_db()) as conn:
-        found = _purok_id(conn, barangay, purok)
-        if found is None:
-            return _error("unknown barangay or purok", 400)
+        fields, error = _check_new_violation(conn, data)
+        if error:
+            return _error(error, 400)
         cur = conn.execute(
             "INSERT INTO violations (recorded_on, purok_id, violation_type, description, recorded_by) "
-            "VALUES (?, ?, ?, ?, ?)", (recorded_on, found, kind, description, session["user_id"]))
+            "VALUES (?, ?, ?, ?, ?)", (fields["recorded_on"], fields["purok_id"], fields["violation_type"],
+                                       fields["description"], session["user_id"]))
         conn.commit()
         new_id = cur.lastrowid
-    return jsonify({"id": new_id, "recorded_on": recorded_on, "barangay": barangay, "purok": purok,
-                    "violation_type": kind, "description": description}), 201
+    fields.pop("purok_id")
+    return jsonify({"id": new_id, **fields}), 201
+
+
+# ---- import: the other half of "Download Excel" ------------------------------------------
+
+def _uploaded_rows(columns, required):
+    """Read the uploaded file into rows. Returns (rows, filename, None) or (None, None, error)."""
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        return None, None, "choose an Excel (.xlsx) or CSV file to import"
+    name = secure_filename(file.filename)[:80] or "import"
+    try:
+        rows = importer.read_rows(file.filename, file.stream.read(importer.MAX_BYTES + 1), columns, required)
+    except importer.ImportFileError as exc:
+        return None, None, str(exc)
+    return rows, name, None
+
+
+@api.post("/collections/import")
+@roles_required("officer")            # a file can hold any purok, so only officers may import
+def import_collections():
+    rows, name, error = _uploaded_rows(importer.COLLECTION_COLUMNS, importer.COLLECTION_REQUIRED)
+    if error:
+        return _error(error, 400)
+    run_id = uuid.uuid4().hex[:12]
+    _, results = run_pipeline(rows=rows, db_path=current_app.config["DATABASE_PATH"],
+                              source="import: " + name, run_id=run_id)
+    if results[0].status == "failed":
+        return _error(results[0].error, 400)
+    stored = next((r for r in results if r.stage == "store"), None)
+    rejected = [{"row": bad.get("row"), "stage": r.stage, "reason": bad["reason"]}
+                for r in results for bad in r.rejected if bad["reason"] != "already stored"]
+    already = sum(1 for r in results for bad in r.rejected if bad["reason"] == "already stored")
+    return jsonify({"file": name, "run_id": run_id, "rows": len(rows),
+                    "saved": stored.records_out if stored else 0, "already_saved": already,
+                    "rejected": rejected[:200], "rejected_total": len(rejected)}), 200
+
+
+@api.post("/violations/import")
+@roles_required("officer")
+def import_violations():
+    rows, name, error = _uploaded_rows(importer.VIOLATION_COLUMNS, importer.VIOLATION_REQUIRED)
+    if error:
+        return _error(error, 400)
+    saved, already, rejected = 0, 0, []
+    with closing(_db()) as conn:
+        for row in rows:
+            fields, reason = _check_new_violation(conn, row)
+            status = row.get("status", "").strip().lower()
+            if not reason and status not in ("", "open", "resolved", "yes", "no", "1", "0", "true", "false"):
+                reason = "status must be Open or Resolved"
+            if not reason and conn.execute(
+                    "SELECT 1 FROM violations WHERE recorded_on = ? AND purok_id = ? AND violation_type = ? "
+                    "AND COALESCE(description, '') = ?", (fields["recorded_on"], fields["purok_id"],
+                                                          fields["violation_type"], fields["description"])).fetchone():
+                already += 1
+                continue
+            if reason:
+                rejected.append({"row": row["_row"], "reason": reason})
+                continue
+            conn.execute(
+                "INSERT INTO violations (recorded_on, purok_id, violation_type, description, resolved, recorded_by) "
+                "VALUES (?, ?, ?, ?, ?, ?)", (fields["recorded_on"], fields["purok_id"], fields["violation_type"],
+                                              fields["description"], 1 if status in ("resolved", "yes", "1", "true") else 0,
+                                              session["user_id"]))
+            saved += 1
+        conn.commit()
+    return jsonify({"file": name, "rows": len(rows), "saved": saved, "already_saved": already,
+                    "rejected": rejected[:200], "rejected_total": len(rejected)}), 200
 
 
 # ---- edit and delete: collections --------------------------------------------------------
@@ -612,7 +689,7 @@ def update_user(user_id):
 def list_contacts():
     """Who to call: name, role and phone of every account. No usernames or passwords."""
     with closing(_db()) as conn:
-        rows = conn.execute("SELECT full_name AS name, role, phone, area FROM users "
+        rows = conn.execute("SELECT id, full_name AS name, role, phone, area FROM users "
                             "ORDER BY CASE role WHEN 'officer' THEN 0 WHEN 'collector' THEN 1 ELSE 2 END, "
                             "full_name").fetchall()
     return jsonify([{**dict(r), "area": _area_list(r["area"])} for r in rows]), 200
@@ -724,29 +801,150 @@ LATE_AFTER_MINUTES = 120
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
-@api.get("/routes/late")
-@roles_required("officer", "enro")
-def late_routes():
-    """Today's routes (Lingayen time) that are more than LATE_AFTER_MINUTES past their start time
-    and not marked done yet, with the collector's phone so the officer can call."""
-    now = datetime.now(MANILA)
+def _late_rows(conn, now):
+    """Today's routes that are more than LATE_AFTER_MINUTES past their start and not done yet."""
     today, day = now.date().isoformat(), WEEKDAYS[now.weekday()]
     minutes_now = now.hour * 60 + now.minute
-    with closing(_db()) as conn:
-        rows = conn.execute(ROUTE_SQL + " WHERE r.collection_day = ? AND r.id NOT IN "
-                            "(SELECT route_id FROM route_done WHERE done_on = ?) ORDER BY r.collection_time",
-                            (day, today)).fetchall()
-        scheduled = conn.execute("SELECT COUNT(*) FROM routes WHERE collection_day = ?", (day,)).fetchone()[0]
+    rows = conn.execute(ROUTE_SQL + " WHERE r.collection_day = ? AND r.id NOT IN "
+                        "(SELECT route_id FROM route_done WHERE done_on = ?) ORDER BY r.collection_time",
+                        (day, today)).fetchall()
     late = []
     for r in rows:
         hour, minute = map(int, r["time"].split(":"))
         behind = minutes_now - (hour * 60 + minute)
         if behind > LATE_AFTER_MINUTES:
             late.append({"id": r["id"], "name": r["name"], "barangay": r["barangay"], "purok": r["purok"],
-                         "time": r["time"], "collector": r["collector"], "collector_phone": r["collector_phone"],
-                         "minutes_late": behind - LATE_AFTER_MINUTES})
+                         "time": r["time"], "collector_id": r["collector_id"], "collector": r["collector"],
+                         "collector_phone": r["collector_phone"], "minutes_late": behind - LATE_AFTER_MINUTES})
+    return late
+
+
+@api.get("/routes/late")
+@roles_required("officer", "enro")
+def late_routes():
+    """Today's routes (Lingayen time) that are more than LATE_AFTER_MINUTES past their start time
+    and not marked done yet, with the collector's phone so the officer can call or text."""
+    now = datetime.now(MANILA)
+    today, day = now.date().isoformat(), WEEKDAYS[now.weekday()]
+    with closing(_db()) as conn:
+        late = _late_rows(conn, now)
+        scheduled = conn.execute("SELECT COUNT(*) FROM routes WHERE collection_day = ?", (day,)).fetchone()[0]
+        texted = {r[0] for r in conn.execute("SELECT route_id FROM sms_log WHERE kind = 'late' AND status != 'failed' "
+                                             "AND substr(sent_at, 1, 10) = ?", (today,))}
+    for r in late:
+        r["texted"] = r["id"] in texted
     return jsonify({"day": day, "date": today, "now": now.strftime("%H:%M"), "scheduled_today": scheduled,
                     "late_after_minutes": LATE_AFTER_MINUTES, "late": late}), 200
+
+
+# ---- SMS: text collectors (services/sms.py does the sending) ------------------------------
+
+MAX_SMS_PER_REQUEST = 60
+
+
+def _send_and_log(conn, to_name, phone, message, kind="manual", route_id=None):
+    """Send one text and save it in sms_log, whatever happens. Returns the log entry."""
+    entry = {"to_name": to_name or "", "phone": phone or "", "message": message, "kind": kind,
+             "route_id": route_id, "provider": sms.provider(), "detail": ""}
+    try:
+        result = sms.send(phone, message)
+        entry.update(status=result["status"], phone=result["phone"], detail=result["reference"])
+    except sms.SmsError as exc:
+        entry.update(status="failed", detail=str(exc))
+    entry["sent_at"] = datetime.now(MANILA).strftime("%Y-%m-%d %H:%M")
+    entry["sent_by"] = session.get("name", "")
+    cur = conn.execute("INSERT INTO sms_log (sent_at, to_name, phone, message, kind, route_id, provider, status, "
+                       "detail, sent_by) VALUES (:sent_at, :to_name, :phone, :message, :kind, :route_id, "
+                       ":provider, :status, :detail, :sent_by)", entry)
+    entry["id"] = cur.lastrowid
+    return entry
+
+
+def _sms_summary(entries):
+    count = lambda st: sum(1 for e in entries if e["status"] == st)
+    return {"sent": count("sent"), "test": count("test"), "failed": count("failed"), "messages": entries,
+            "mode": sms.provider()}
+
+
+@api.get("/sms")
+@roles_required("officer", "enro")
+def sms_log():
+    with closing(_db()) as conn:
+        rows = conn.execute("SELECT * FROM sms_log ORDER BY id DESC LIMIT 500").fetchall()
+    return jsonify({"status": sms.status(), "messages": [dict(r) for r in rows]}), 200
+
+
+@api.post("/sms")
+@roles_required("officer")
+def send_sms():
+    """Body: {"user_ids": [1, 2], "message": "..."}. One text per person."""
+    data = _json_body()
+    if data is None:
+        return _error("body must be a JSON object", 400)
+    ids = data.get("user_ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, int) for i in ids):
+        return _error("choose at least one person to text", 400)
+    if len(set(ids)) > MAX_SMS_PER_REQUEST:
+        return _error(f"at most {MAX_SMS_PER_REQUEST} people at a time", 400)
+    try:
+        message = sms.check_message(data.get("message"))
+    except sms.SmsError as exc:
+        return _error(str(exc), 400)
+    with closing(_db()) as conn:
+        people = conn.execute("SELECT id, full_name, phone FROM users WHERE id IN (%s) ORDER BY full_name"
+                              % ",".join("?" * len(set(ids))), sorted(set(ids))).fetchall()
+        if len(people) != len(set(ids)):
+            return _error("unknown account in the list", 400)
+        entries = [_send_and_log(conn, p["full_name"], p["phone"], message) for p in people]
+        conn.commit()
+    return jsonify(_sms_summary(entries)), 200
+
+
+@api.post("/sms/late")
+@roles_required("officer")
+def sms_late_collectors():
+    """Text every collector whose route is late today. A route already texted today is skipped."""
+    now = datetime.now(MANILA)
+    today = now.date().isoformat()
+    with closing(_db()) as conn:
+        texted = {r[0] for r in conn.execute("SELECT route_id FROM sms_log WHERE kind = 'late' AND status != 'failed' "
+                                             "AND substr(sent_at, 1, 10) = ?", (today,))}
+        entries, skipped = [], 0
+        for r in _late_rows(conn, now):
+            if r["id"] in texted or not r["collector_id"]:
+                skipped += 1
+                continue
+            text = (f"EcoTrack: Hi {r['collector']}, your {r['time']} route in {r['purok']}, {r['barangay']} "
+                    f"is not marked done yet. Please finish it and tap Mark as done, or call the barangay office.")
+            entries.append(_send_and_log(conn, r["collector"], r["collector_phone"], text, "late", r["id"]))
+        conn.commit()
+    return jsonify({**_sms_summary(entries), "skipped": skipped}), 200
+
+
+@api.post("/sms/reminders")
+@roles_required("officer")
+def sms_route_reminders():
+    """Text each collector who has routes today one reminder listing them (once per day)."""
+    now = datetime.now(MANILA)
+    today, day = now.date().isoformat(), WEEKDAYS[now.weekday()]
+    with closing(_db()) as conn:
+        already = {r[0] for r in conn.execute("SELECT to_name FROM sms_log WHERE kind = 'reminder' AND "
+                                              "status != 'failed' AND substr(sent_at, 1, 10) = ?", (today,))}
+        routes = conn.execute(ROUTE_SQL + " WHERE r.collection_day = ? AND r.collector_id IS NOT NULL "
+                              "ORDER BY u.full_name, r.collection_time", (day,)).fetchall()
+        by_collector = {}
+        for r in routes:
+            by_collector.setdefault((r["collector"], r["collector_phone"]), []).append(r)
+        entries, skipped = [], 0
+        for (name, phone), mine in by_collector.items():
+            if name in already:
+                skipped += 1
+                continue
+            stops = "; ".join(f"{r['time']} {r['purok']}, {r['barangay']}" for r in mine)
+            text = f"EcoTrack reminder for today ({day}): {stops}. Tap Mark as done after each route."
+            entries.append(_send_and_log(conn, name, phone, text[:sms.MAX_LENGTH], "reminder"))
+        conn.commit()
+    return jsonify({**_sms_summary(entries), "skipped": skipped, "day": day}), 200
 
 
 # A drawn route must stay in and around Lingayen (a wrong click far away is refused).
@@ -1224,3 +1422,21 @@ def monthly_report_xlsx():
         ["Violation", "Count"], [[k["type"], k["count"]] for k in data["violation_types"]],
         ["text", "int"], totals={1: "sum"})
     return _xlsx_response(wb, f"EcoTrack-compliance-report-{data['month']}.xlsx")
+
+
+# ---- system tests: the unit test results on a page ----------------------------------------
+
+@api.get("/tests")
+@roles_required("officer", "enro")
+def test_results():
+    """The saved results (docs/test-results.txt) and the last run started from the page."""
+    return jsonify({"saved": testrun.saved_results(), "live": testrun.runner.snapshot(),
+                    "command": "python -m unittest discover -s tests -v"}), 200
+
+
+@api.post("/tests/run")
+@roles_required("officer")
+def run_tests():
+    if not testrun.runner.start():
+        return _error("the tests are already running", 409)
+    return jsonify(testrun.runner.snapshot()), 202

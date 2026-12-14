@@ -4,45 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monthly compliance report - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
   <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f;
-            --c-biodegradable:#4f9a5f; --c-recyclable:#3b82b8; --c-residual:#8a8f87; --c-special:#d19a2e; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a;
-              --c-biodegradable:#58c47a; --c-recyclable:#5aa7e0; --c-residual:#9aa39a; --c-special:#e3b04f; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
-    .sub { color:var(--muted); margin:0 0 16px; }
-    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
-    .top a { color:var(--good); text-decoration:none; font-weight:600; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:16px; }
-    .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
-    .stat b { display:block; font-size:1.3rem; } .stat span { color:var(--muted); font-size:.8rem; }
-    table { width:100%; border-collapse:collapse; font-size:.92rem; }
-    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
-    .compliant { color:var(--good); font-weight:600; } .needs { color:var(--bad); font-weight:600; }
-    select, button { padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font:inherit; }
-    button { cursor:pointer; }
+    :root { --c-biodegradable:#16994a; --c-recyclable:#2f7fc1; --c-residual:#8a8f87; --c-special:#d19a2e; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
+    .stat { background:var(--card); border:1px solid var(--line); border-top:4px solid var(--good); border-radius:var(--radius); padding:12px 14px; box-shadow:0 2px 8px rgba(22,153,74,.08); }
+    .stat b { display:block; font-size:1.4rem; } .stat span { color:var(--muted); font-size:.82rem; }
     .controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .controls select { width:auto; } .controls button:not(.small) { width:auto; margin:0; }
     .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.85rem; color:var(--muted); margin-top:8px; }
     .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
     svg { width:100%; height:auto; display:block; }
-    svg text { fill:var(--ink); font-size:12px; font-family:system-ui,Segoe UI,Arial,sans-serif; }
+    svg text { fill:var(--ink); font-size:12px; font-family:"Segoe UI",system-ui,Arial,sans-serif; }
     .t-biodegradable { fill:var(--c-biodegradable); } .t-recyclable { fill:var(--c-recyclable); }
     .t-residual { fill:var(--c-residual); } .t-special { fill:var(--c-special); }
     .rate-ok { fill:var(--good); } .rate-low { fill:var(--bad); }
     .track { fill:var(--line); } .target { stroke:var(--ink); stroke-dasharray:4 3; }
-    .scroll { overflow-x:auto; } .empty { color:var(--muted); }
-    @media print {
-      body { background:#fff; color:#000; } .controls, .top { display:none; }
-      .card, .stat { border-color:#bbb; break-inside:avoid; }
-    }
+    .empty { color:var(--muted); }
+    @media print { .controls { display:none; } .card, .stat { border-color:#bbb; break-inside:avoid; } }
   </style>
-  <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js"></script>
 </head>
 <body>

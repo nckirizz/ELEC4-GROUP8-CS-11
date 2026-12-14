@@ -17,12 +17,18 @@ DEFAULT_CSV = "data/raw/collections_sample.csv"
 REPORT_PATH = "data/processed/last_run.json"
 
 
-def run_pipeline(path=DEFAULT_CSV, db_path=None, stream=None, source=None, run_id=None):
+def run_pipeline(path=DEFAULT_CSV, db_path=None, stream=None, source=None, run_id=None, rows=None):
     """Run stages in order; return (final_records, [StageResult, ...]).
 
-    Give `stream` (an open text stream) instead of `path` for uploads.
+    Give `stream` (an open text stream) instead of `path` for uploads, or `rows` (already
+    read from an Excel/CSV import) to start from those.
     With a db_path the cleaned rows are stored and the run is logged."""
-    acquire = AcquireStage(stream=stream) if stream is not None else AcquireStage(path)
+    if rows is not None:
+        acquire = AcquireStage(rows=rows)
+    elif stream is not None:
+        acquire = AcquireStage(stream=stream)
+    else:
+        acquire = AcquireStage(path)
     stages = [acquire, ValidateStage(), CleanStage()]
     if db_path:
         init_db(db_path)
@@ -36,7 +42,7 @@ def run_pipeline(path=DEFAULT_CSV, db_path=None, stream=None, source=None, run_i
         if result.status == "failed":
             break
     if db_path:
-        label = source or (Path(path).name if stream is None else "upload")
+        label = source or (Path(path).name if stream is None and rows is None else "upload")
         save_run_log(results, db_path, source=label, run_id=run_id)
     return records, results
 

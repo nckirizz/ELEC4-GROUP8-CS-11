@@ -4,46 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pipeline - {{ app_name }}</title>
-  <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
-    .sub { color:var(--muted); margin:0 0 16px; }
-    .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
-    .top nav { margin-right:auto; display:flex; flex-wrap:wrap; gap:6px 16px; }
-    .top a { color:var(--good); text-decoration:none; font-weight:600; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; }
-    .stage { flex:1 1 150px; border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--bg); }
-    .stage b { display:block; margin-bottom:4px; } .stage span { font-size:.82rem; color:var(--muted); }
-    .arrow { align-self:center; color:var(--muted); font-size:1.2rem; }
-    table { width:100%; border-collapse:collapse; font-size:.9rem; }
-    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-    .ok { color:var(--good); font-weight:600; } .failed, .err { color:var(--bad); font-weight:600; }
-    input[type=file], button { padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font:inherit; }
-    button { cursor:pointer; } button.primary { background:var(--good); color:#fff; border:0; font-weight:600; }
-    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-    .hint { color:var(--muted); font-size:.85rem; } .hint a { color:var(--good); }
-    .scroll { overflow-x:auto; } .rejects { background:var(--bg); }
-    .msg { margin-top:10px; }
-  </style>
   <link rel="stylesheet" href="/static/app.css">
+  <style>
+    .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; }
+    .stage { flex:1 1 150px; border:1px solid var(--line); border-top:4px solid var(--good); border-radius:12px; padding:10px; background:var(--bg); }
+    .stage b { display:block; margin-bottom:4px; color:#0f6a31; } .stage span { font-size:.82rem; color:var(--muted); }
+    .arrow { align-self:center; color:var(--good); font-size:1.2rem; font-weight:700; }
+    td { vertical-align:top; }
+    .ok { color:var(--good); font-weight:600; } .failed, .err { color:var(--bad); font-weight:600; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .row input[type=file] { width:auto; flex:1 1 240px; }
+    .row button:not(.small) { width:auto; margin:0; }
+    .hint { color:var(--muted); font-size:.85rem; }
+    tr.rejects > td { background:var(--good-soft); }
+    .msg { margin-top:10px; }
+    .mermaid { background:var(--card); }
+  </style>
+  <script src="/static/app.js"></script>
 </head>
 <body>
 {% include "_nav.html" %}
 <main>
   <h1>Data pipeline</h1>
-  <p class="sub">Every collection record goes through the same five stages, whether it comes from a CSV file or the form.</p>
+  <p class="sub">Every collection record goes through the same five stages, whether it comes from a CSV file, an Excel import or the form.</p>
 
   <section class="card">
     <h2>Pipeline diagram</h2>
     <pre class="mermaid" id="diagram">
 flowchart LR
-  SRC([CSV upload or seed file]) --> A[1 Acquire]
+  SRC([CSV upload, Excel import or seed file]) --> A[1 Acquire]
   A --> V[2 Validate]
   V -->|valid| C[3 Clean]
   V -->|rejected| R[(pipeline_rejects)]
@@ -104,17 +93,6 @@ flowchart LR
 </main>
 
 <script>
-const $ = (id) => document.getElementById(id);
-function esc(text) {
-  const d = document.createElement("div");
-  d.textContent = String(text);
-  return d.innerHTML;
-}
-async function getJSON(url) {
-  const res = await fetch(url);
-  if (res.status === 401) { window.location = "/login"; return null; }
-  return res.json();
-}
 
 function rejectsTable(rows) {
   if (!rows.length) return '<p class="hint">Nothing was rejected.</p>';
@@ -143,7 +121,7 @@ async function loadRuns() {
     const details = run.run_id ? `<button data-run="${esc(run.run_id)}" data-row="${i}">Details</button>` : "";
     return `<tr><td>${esc(run.started_at)}</td><td>${esc(run.source || "-")}</td><td>${chain}</td>
       <td>${rejected}</td><td class="${failed ? "failed" : "ok"}">${failed ? "failed" : "done"}</td><td>${details}</td></tr>
-      <tr class="rejects" id="d-${i}" hidden><td colspan="6"></td></tr>`;
+      <tr class="rejects pg-child" id="d-${i}" hidden><td colspan="6"></td></tr>`;
   }).join("");
   document.querySelectorAll("button[data-run]").forEach((btn) => btn.addEventListener("click", async () => {
     const row = $("d-" + btn.dataset.row);
@@ -151,7 +129,9 @@ async function loadRuns() {
     const rows = await getJSON("/api/pipeline/runs/" + encodeURIComponent(btn.dataset.run) + "/rejects");
     row.firstElementChild.innerHTML = rejectsTable(rows || []);
     row.hidden = false;
+    const t = row.querySelector("table"); if (t) paginate(t);
   }));
+  paginate($("runs").closest("table"));
 }
 
 $("run").addEventListener("click", async () => {
@@ -168,6 +148,7 @@ $("run").addEventListener("click", async () => {
   $("result").innerHTML = `<p><b>${data.saved}</b> record(s) saved, <b>${data.rejected_total}</b> rejected.</p>
     <table><thead><tr><th>Stage</th><th>In</th><th>Out</th><th>Rejected</th><th>Time</th></tr></thead><tbody>${stages}</tbody></table>
     <h2 style="margin-top:14px">Rejected rows</h2>${rejectsTable(data.rejected)}`;
+  const rt = $("result").querySelectorAll("table")[1]; if (rt) paginate(rt);
   loadRuns();
 });
 

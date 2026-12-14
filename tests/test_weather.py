@@ -44,21 +44,25 @@ class TestWeather(unittest.TestCase):
     def test_failure_without_cache_gives_friendly_message(self):
         for failure in (requests.Timeout("slow"), requests.ConnectionError("down")):
             weather.clear_cache()
-            with mock.patch("services.weather.requests.get", side_effect=failure):
+            with mock.patch("services.weather.requests.get", side_effect=failure), \
+                    self.assertLogs("services.weather", level="WARNING"):      # the failure is logged
                 out = weather.get_forecast(now=1000)
             self.assertFalse(out["available"])
             self.assertIn("not available", out["message"])
 
     def test_http_error_and_garbage_body_are_handled(self):
-        with mock.patch("services.weather.requests.get", return_value=fake_response(status=500)):
+        with mock.patch("services.weather.requests.get", return_value=fake_response(status=500)), \
+                self.assertLogs("services.weather", level="WARNING"):
             self.assertFalse(weather.get_forecast(now=1)["available"])
-        with mock.patch("services.weather.requests.get", return_value=fake_response(body={"oops": 1})):
+        with mock.patch("services.weather.requests.get", return_value=fake_response(body={"oops": 1})), \
+                self.assertLogs("services.weather", level="WARNING"):
             self.assertFalse(weather.get_forecast(now=1)["available"])
 
     def test_failure_after_a_good_answer_reuses_it_as_stale(self):
         with mock.patch("services.weather.requests.get", return_value=fake_response()):
             weather.get_forecast(now=1000)
-        with mock.patch("services.weather.requests.get", side_effect=requests.Timeout("slow")):
+        with mock.patch("services.weather.requests.get", side_effect=requests.Timeout("slow")), \
+                self.assertLogs("services.weather", level="WARNING"):
             out = weather.get_forecast(now=1000 + weather.CACHE_SECONDS + 5)
         self.assertTrue(out["available"])
         self.assertTrue(out["stale"])
@@ -76,7 +80,8 @@ class TestWeatherApi(unittest.TestCase):
 
     def test_logged_in_gets_200_even_when_open_meteo_is_down(self):
         self.client.post("/api/login", json={"username": "enro", "password": "pw-enro"})
-        with mock.patch("services.weather.requests.get", side_effect=requests.ConnectionError("down")):
+        with mock.patch("services.weather.requests.get", side_effect=requests.ConnectionError("down")), \
+                self.assertLogs("services.weather", level="WARNING"):
             res = self.client.get("/api/weather")
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.get_json()["available"])

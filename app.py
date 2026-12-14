@@ -97,6 +97,14 @@ def create_app(db_path=None, seed=None):
     def contacts_page():
         return _page("contacts.html")
 
+    @app.get("/sms")
+    def sms_page():
+        return _page("sms.html", ("officer", "enro"))
+
+    @app.get("/tests")
+    def tests_page():
+        return _page("tests.html", ("officer", "enro"))
+
     @app.get("/users")
     def users_page():
         if "user_id" not in session:

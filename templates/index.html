@@ -33,6 +33,9 @@
     .late-card.has-late { border-left-color:var(--bad); background:#fff7f6; }
     .ok-line { margin:0; color:var(--good); font-weight:600; }
     .late-line { margin:0 0 8px; color:var(--bad); font-weight:700; }
+    .sms-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 10px; }
+    .sms-btn { background:var(--good) !important; color:#fff !important; border-color:var(--good) !important; font-weight:700; }
+    .sms-btn:disabled { opacity:.5; }
     .role-collector .quick.only-collector { display:grid; }
     .role-officer .kpis.only-staff, .role-enro .kpis.only-staff { display:grid; }
   </style>
@@ -249,12 +252,26 @@ async function loadLate() {
     return;
   }
   const phone = (r) => r.collector_phone ? `<a class="call" href="tel:${esc(r.collector_phone.replace(/\s/g, ""))}">${esc(r.collector_phone)}</a>` : "-";
+  const waiting = d.late.filter((r) => r.collector && !r.texted).length;
   $("late-body").innerHTML = `<p class="late-line">&#9888;&#65039; ${d.late.length} of ${d.scheduled_today} routes today are late and not marked done.</p>
-    <div class="scroll"><table><thead><tr><th>Start</th><th>Area</th><th>Route</th><th>Collector</th><th>Phone</th><th>Late by</th></tr></thead><tbody>
+    ${ROLE === "officer" ? `<div class="sms-bar"><button type="button" class="small sms-btn" id="sms-late" ${waiting ? "" : "disabled"}>&#9993; Text late collectors (${waiting})</button>
+      <span class="sub" id="sms-late-msg">${waiting ? "Each late route is texted once a day." : "Every late collector was already texted today."}</span></div>` : ""}
+    <div class="scroll"><table id="t-late"><thead><tr><th>Start</th><th>Area</th><th>Route</th><th>Collector</th><th>Phone</th><th>Late by</th><th>Texted</th></tr></thead><tbody>
     ${d.late.map((r) => `<tr><td>${esc(r.time)}</td><td>${esc(r.barangay)}, ${esc(r.purok)}</td><td>${esc(r.name)}</td>
       <td>${esc(r.collector || "unassigned")}</td><td>${phone(r)}</td>
-      <td><span class="pill bad">${r.minutes_late >= 60 ? Math.floor(r.minutes_late / 60) + " h " : ""}${r.minutes_late % 60} min</span></td></tr>`).join("")}
+      <td><span class="pill bad">${r.minutes_late >= 60 ? Math.floor(r.minutes_late / 60) + " h " : ""}${r.minutes_late % 60} min</span></td>
+      <td>${r.texted ? '<span class="pill ok">Texted</span>' : '<span class="sub">not yet</span>'}</td></tr>`).join("")}
     </tbody></table></div>`;
+  paginate($("t-late"));
+  if ($("sms-late")) $("sms-late").addEventListener("click", async () => {
+    $("sms-late").disabled = true;
+    const r = await sendJSON("/api/sms/late", {});
+    const msg = $("sms-late-msg");
+    if (!r.ok) { $("sms-late").disabled = false; msg.textContent = r.data.error || "Could not send."; return; }
+    const sent = r.data.sent + r.data.test;
+    msg.textContent = `${sent} text(s) ${r.data.mode === "test" ? "saved in test mode (not sent)" : "sent"}` + (r.data.failed ? `, ${r.data.failed} failed` : "") + ". See Manage \u2192 Text messages.";
+    setTimeout(loadLate, 2500);
+  });
 }
 
 async function init() {
