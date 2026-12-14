@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contacts - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+</head>
+<body class="{{ session.get('role', '') }}">
+{% include "_nav.html" %}
+<main>
+  <h1>Contacts <span class="qtip" data-tip="Who to call or text when there is a problem on the route or in a purok. The phone numbers of the sample accounts are made up (0900 000 ...)."></span></h1>
+  <section class="card">
+    <div class="toolbar">
+      <div><label for="f-role">Show</label>
+        <select id="f-role"><option value="">Everyone</option><option value="officer">Barangay officers</option>
+          <option value="collector">Garbage collectors</option><option value="enro">Municipal ENRO</option></select></div>
+      <div><label for="f-q">Search by name</label><input id="f-q" placeholder="Type a name"></div>
+    </div>
+    <div class="scroll"><table id="t-contacts">
+      <thead><tr><th>Name</th><th>Role</th><th>Area</th><th>Phone</th>{% if session.get("role") == "officer" %}<th class="nosort"></th>{% endif %}</tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+</main>
+<script>
+const OFFICER = "{{ session.get('role') }}" === "officer";
+const LABEL = { officer: "Barangay officer", collector: "Collector", enro: "ENRO" };
+let ALL = [];
+function draw() {
+  const role = $("f-role").value, q = $("f-q").value.trim().toLowerCase();
+  const shown = ALL.filter((c) => (!role || c.role === role) && (!q || c.name.toLowerCase().includes(q)));
+  $("rows").innerHTML = shown.length ? shown.map((c) =>
+    `<tr><td>${esc(c.name)}</td><td>${esc(LABEL[c.role] || c.role)}</td><td>${esc((c.area || []).join(", ") || "-")}</td>
+     <td>${c.phone ? `<a class="call" href="tel:${esc(c.phone.replace(/\s/g, ""))}">${esc(c.phone)}</a>` : '<span class="sub">no number</span>'}</td>${OFFICER ? `<td>${c.phone ? `<a class="small-link" href="/sms?to=${c.id}">&#9993; Text</a>` : ""}</td>` : ""}</tr>`).join("")
+    : `<tr><td colspan="${OFFICER ? 5 : 4}">No contacts match.</td></tr>`;
+}
+$("f-role").addEventListener("change", draw); $("f-q").addEventListener("input", draw);
+(async () => { ALL = await getJSON("/api/contacts"); draw(); enableSort($("t-contacts")); })();
+</script>
+</body>
+</html>

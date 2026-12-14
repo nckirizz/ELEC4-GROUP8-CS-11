@@ -1,0 +1,261 @@
+test_collections_list_can_show_every_record (test_all_barangays.TestAllBarangaysHaveData.test_collections_list_can_show_every_record) ... ok
+test_dashboard_and_report_cover_all_32 (test_all_barangays.TestAllBarangaysHaveData.test_dashboard_and_report_cover_all_32) ... ok
+test_every_barangay_has_puroks_routes_and_collections (test_all_barangays.TestAllBarangaysHaveData.test_every_barangay_has_puroks_routes_and_collections) ... ok
+test_every_barangay_is_in_exactly_one_collector_area (test_all_barangays.TestAllBarangaysHaveData.test_every_barangay_is_in_exactly_one_collector_area) ... ok
+test_every_centre_is_known_and_inside_lingayen (test_all_barangays.TestAllBarangaysHaveData.test_every_centre_is_known_and_inside_lingayen) ... ok
+test_officer_can_draw_a_route_in_the_southernmost_barangay (test_all_barangays.TestAllBarangaysHaveData.test_officer_can_draw_a_route_in_the_southernmost_barangay) ... ok
+test_purok_count_follows_population (test_all_barangays.TestAllBarangaysHaveData.test_purok_count_follows_population) ... ok
+test_add_collection_returns_201_and_cleaned_record (test_api.TestApi.test_add_collection_returns_201_and_cleaned_record) ... ok
+test_barangay_list_is_the_32_real_ones (test_api.TestApi.test_barangay_list_is_the_32_real_ones) ... ok
+test_collection_for_an_unknown_barangay_is_400 (test_api.TestApi.test_collection_for_an_unknown_barangay_is_400) ... ok
+test_duplicate_is_409 (test_api.TestApi.test_duplicate_is_409) ... ok
+test_enro_can_read_but_not_write (test_api.TestApi.test_enro_can_read_but_not_write) ... ok
+test_future_date_is_400 (test_api.TestApi.test_future_date_is_400) ... ok
+test_list_filters_and_validates_limit (test_api.TestApi.test_list_filters_and_validates_limit) ... ok
+test_logged_out_requests_get_401 (test_api.TestApi.test_logged_out_requests_get_401) ... ok
+test_me_and_logout (test_api.TestApi.test_me_and_logout) ... ok
+test_missing_field_is_400 (test_api.TestApi.test_missing_field_is_400) ... ok
+test_negative_weight_is_400 (test_api.TestApi.test_negative_weight_is_400) ... ok
+test_non_json_body_is_400 (test_api.TestApi.test_non_json_body_is_400) ... ok
+test_officer_can_write (test_api.TestApi.test_officer_can_write) ... ok
+test_pipeline_runs_endpoint (test_api.TestApi.test_pipeline_runs_endpoint) ... ok
+test_summary_empty_before_any_data (test_api.TestApi.test_summary_empty_before_any_data) ... ok
+test_unknown_waste_type_is_400 (test_api.TestApi.test_unknown_waste_type_is_400) ... ok
+test_violation_needs_known_barangay (test_api.TestApi.test_violation_needs_known_barangay) ... ok
+test_violation_rejects_bad_date_and_long_text (test_api.TestApi.test_violation_rejects_bad_date_and_long_text) ... ok
+test_violation_saved_and_counted_in_summary (test_api.TestApi.test_violation_saved_and_counted_in_summary) ... ok
+test_wrong_password_and_missing_fields (test_api.TestApi.test_wrong_password_and_missing_fields) ... ok
+test_architecture_page_is_public_and_has_legend (test_app.TestApp.test_architecture_page_is_public_and_has_legend) ... ok
+test_compare_page_is_public_and_shows_results (test_app.TestApp.test_compare_page_is_public_and_shows_results) ... ok
+test_dashboard_has_browser_fallback_for_weather (test_app.TestApp.test_dashboard_has_browser_fallback_for_weather) ... ok
+test_health_is_public (test_app.TestApp.test_health_is_public) ... ok
+test_home_redirects_to_login_when_logged_out (test_app.TestApp.test_home_redirects_to_login_when_logged_out) ... ok
+test_login_page_loads (test_app.TestApp.test_login_page_loads) ... ok
+test_layers_are_in_the_required_order (test_app.TestArchitecturePage.test_layers_are_in_the_required_order) ... ok
+test_saved_copy_exists_and_stands_alone (test_app.TestArchitecturePage.test_saved_copy_exists_and_stands_alone) ... ok
+test_area_saved_validated_and_used_for_routes (test_changes_round2.TestCollectorArea.test_area_saved_validated_and_used_for_routes) ... ok
+test_officers_have_no_area_and_me_shows_area (test_changes_round2.TestCollectorArea.test_officers_have_no_area_and_me_shows_area) ... ok
+test_seed_gives_collectors_neighbouring_barangays (test_changes_round2.TestCollectorArea.test_seed_gives_collectors_neighbouring_barangays) ... ok
+test_collector_logs_only_on_his_routes (test_changes_round2.TestCollectorOwnPuroks.test_collector_logs_only_on_his_routes) ... ok
+test_collector_sees_only_his_puroks (test_changes_round2.TestCollectorOwnPuroks.test_collector_sees_only_his_puroks) ... ok
+test_officer_still_sees_everything (test_changes_round2.TestCollectorOwnPuroks.test_officer_still_sees_everything) ... ok
+test_collector_logs_only_on_his_routes (test_changes_round2.TestDeleteCollectorAfterDone.test_collector_logs_only_on_his_routes) ... ok
+test_collector_sees_only_his_puroks (test_changes_round2.TestDeleteCollectorAfterDone.test_collector_sees_only_his_puroks) ... ok
+test_collector_who_finished_a_route_can_still_be_deleted (test_changes_round2.TestDeleteCollectorAfterDone.test_collector_who_finished_a_route_can_still_be_deleted) ... ok
+test_officer_still_sees_everything (test_changes_round2.TestDeleteCollectorAfterDone.test_officer_still_sees_everything) ... ok
+test_empty_purok_can_be_deleted_with_its_routes (test_changes_round2.TestDeletePurok.test_empty_purok_can_be_deleted_with_its_routes) ... ok
+test_only_officers_delete (test_changes_round2.TestDeletePurok.test_only_officers_delete) ... ok
+test_purok_with_records_is_kept (test_changes_round2.TestDeletePurok.test_purok_with_records_is_kept) ... ok
+test_bad_lines_are_refused (test_changes_round2.TestDrawnRoutePath.test_bad_lines_are_refused) ... ok
+test_officer_saves_and_clears_a_drawn_line (test_changes_round2.TestDrawnRoutePath.test_officer_saves_and_clears_a_drawn_line) ... ok
+test_only_officers_draw (test_changes_round2.TestDrawnRoutePath.test_only_officers_draw) ... ok
+test_bad_weight_saves_nothing (test_changes_round2.TestFinishRouteSavesCollections.test_bad_weight_saves_nothing) ... ok
+test_collector_logs_only_on_his_routes (test_changes_round2.TestFinishRouteSavesCollections.test_collector_logs_only_on_his_routes) ... ok
+test_collector_sees_only_his_puroks (test_changes_round2.TestFinishRouteSavesCollections.test_collector_sees_only_his_puroks) ... ok
+test_officer_still_sees_everything (test_changes_round2.TestFinishRouteSavesCollections.test_officer_still_sees_everything) ... ok
+test_weights_become_collections_for_today (test_changes_round2.TestFinishRouteSavesCollections.test_weights_become_collections_for_today) ... ok
+test_late_only_after_two_hours_and_until_done (test_changes_round2.TestLateRoutes.test_late_only_after_two_hours_and_until_done) ... ok
+test_other_days_and_roles (test_changes_round2.TestLateRoutes.test_other_days_and_roles) ... ok
+test_future_violation_is_rejected (test_changes_round2.TestLingayenTime.test_future_violation_is_rejected) ... ok
+test_today_is_worked_out_in_philippine_time (test_changes_round2.TestLingayenTime.test_today_is_worked_out_in_philippine_time)
+At 06:30 in Lingayen it is still 22:30 yesterday in UTC (Render's clock): today's date must pass. ... ok
+test_month_filter_and_limit (test_changes_round2.TestMonthFilter.test_month_filter_and_limit) ... ok
+test_enro_home_has_no_weather_call (test_changes_round2.TestPages.test_enro_home_has_no_weather_call) ... ok
+test_new_pages_need_login (test_changes_round2.TestPages.test_new_pages_need_login) ... ok
+test_pages_by_role (test_changes_round2.TestPages.test_pages_by_role) ... ok
+test_title_and_login_page (test_changes_round2.TestPages.test_title_and_login_page) ... ok
+test_bad_phone_is_rejected (test_changes_round2.TestPhones.test_bad_phone_is_rejected) ... ok
+test_contacts_need_login_but_any_role_can_read (test_changes_round2.TestPhones.test_contacts_need_login_but_any_role_can_read) ... ok
+test_phone_can_be_edited_and_shows_in_contacts_and_routes (test_changes_round2.TestPhones.test_phone_can_be_edited_and_shows_in_contacts_and_routes) ... ok
+test_phone_is_optional_and_tidied (test_changes_round2.TestPhones.test_phone_is_optional_and_tidied) ... ok
+test_purok_number_gets_a_space (test_changes_round2.TestPurokNames.test_purok_number_gets_a_space) ... ok
+test_collector_logs_only_on_his_routes (test_changes_round2.TestRouteDone.test_collector_logs_only_on_his_routes) ... ok
+test_collector_marks_his_route_done_and_can_undo (test_changes_round2.TestRouteDone.test_collector_marks_his_route_done_and_can_undo) ... ok
+test_collector_sees_only_his_puroks (test_changes_round2.TestRouteDone.test_collector_sees_only_his_puroks) ... ok
+test_not_someone_elses_route_and_enro_cannot (test_changes_round2.TestRouteDone.test_not_someone_elses_route_and_enro_cannot) ... ok
+test_officer_still_sees_everything (test_changes_round2.TestRouteDone.test_officer_still_sees_everything) ... ok
+test_october_and_november_and_phones (test_changes_round2.TestSeedHasOctober.test_october_and_november_and_phones) ... ok
+test_summary_can_be_limited_to_a_month (test_changes_round2.TestSummaryMonth.test_summary_can_be_limited_to_a_month) ... ok
+test_collector_logs_only_on_his_routes (test_changes_round2.TestUndoRemovesTapCollections.test_collector_logs_only_on_his_routes) ... ok
+test_collector_sees_only_his_puroks (test_changes_round2.TestUndoRemovesTapCollections.test_collector_sees_only_his_puroks) ... ok
+test_officer_still_sees_everything (test_changes_round2.TestUndoRemovesTapCollections.test_officer_still_sees_everything) ... ok
+test_undo_removes_only_the_kilos_from_that_tap (test_changes_round2.TestUndoRemovesTapCollections.test_undo_removes_only_the_kilos_from_that_tap) ... ok
+test_duplicate_is_rejected (test_clean.TestCleanStage.test_duplicate_is_rejected) ... ok
+test_empty_input (test_clean.TestCleanStage.test_empty_input) ... ok
+test_normalizes_fields (test_clean.TestCleanStage.test_normalizes_fields) ... ok
+test_counts_rows_that_needed_tidying (test_clean.TestCleanUsesTheDomainObject.test_counts_rows_that_needed_tidying) ... ok
+test_anonymous_user_cannot_add (test_compare.TestEngineeredPassesEveryCheck.test_anonymous_user_cannot_add)
+Someone who is not logged in cannot add records ... ok
+test_apostrophe_in_text_is_stored_safely (test_compare.TestEngineeredPassesEveryCheck.test_apostrophe_in_text_is_stored_safely)
+Text with an apostrophe (O'Brien Street) never crashes the server or the database ... ok
+test_duplicate_is_rejected (test_compare.TestEngineeredPassesEveryCheck.test_duplicate_is_rejected)
+The same record sent twice is not stored twice ... ok
+test_error_responses_are_json (test_compare.TestEngineeredPassesEveryCheck.test_error_responses_are_json)
+Errors come back as JSON with an 'error' message ... ok
+test_future_date_is_rejected (test_compare.TestEngineeredPassesEveryCheck.test_future_date_is_rejected)
+A date in the future is rejected ... ok
+test_html_in_text_is_not_shown_raw (test_compare.TestEngineeredPassesEveryCheck.test_html_in_text_is_not_shown_raw)
+HTML typed into a field is not put into the page as real HTML ... ok
+test_invalid_date_is_rejected (test_compare.TestEngineeredPassesEveryCheck.test_invalid_date_is_rejected)
+An impossible date (2026-13-45) is rejected ... ok
+test_missing_barangay_gets_400_not_a_crash (test_compare.TestEngineeredPassesEveryCheck.test_missing_barangay_gets_400_not_a_crash)
+A missing field gets a clear 400 answer, not a server crash ... ok
+test_negative_weight_is_rejected (test_compare.TestEngineeredPassesEveryCheck.test_negative_weight_is_rejected)
+A negative weight is rejected ... ok
+test_non_numeric_weight_gets_400_not_a_crash (test_compare.TestEngineeredPassesEveryCheck.test_non_numeric_weight_gets_400_not_a_crash)
+A weight of 'abc' gets a clear 400 answer, not a server crash ... ok
+test_unknown_waste_type_is_rejected (test_compare.TestEngineeredPassesEveryCheck.test_unknown_waste_type_is_rejected)
+An unknown waste type ('plastic') is rejected ... ok
+test_valid_record_is_accepted (test_compare.TestEngineeredPassesEveryCheck.test_valid_record_is_accepted)
+A valid record is accepted and saved ... ok
+test_zero_and_huge_weights_are_rejected (test_compare.TestEngineeredPassesEveryCheck.test_zero_and_huge_weights_are_rejected)
+A weight of 0 or 999,999 kg is rejected ... ok
+test_every_check_has_a_category (test_compare.TestSlopVersion.test_every_check_has_a_category) ... ok
+test_it_only_gets_the_happy_path_right (test_compare.TestSlopVersion.test_it_only_gets_the_happy_path_right) ... ok
+test_the_real_system_is_not_affected_by_the_slop_folder (test_compare.TestSlopVersion.test_the_real_system_is_not_affected_by_the_slop_folder) ... ok
+test_delete_removes_the_record_and_second_delete_is_404 (test_edit_delete.TestCollectionEditDelete.test_delete_removes_the_record_and_second_delete_is_404) ... ok
+test_edit_into_an_existing_record_is_409 (test_edit_delete.TestCollectionEditDelete.test_edit_into_an_existing_record_is_409) ... ok
+test_edit_unknown_id_is_404_and_unknown_barangay_is_400 (test_edit_delete.TestCollectionEditDelete.test_edit_unknown_id_is_404_and_unknown_barangay_is_400) ... ok
+test_edit_validates_like_add (test_edit_delete.TestCollectionEditDelete.test_edit_validates_like_add) ... ok
+test_officer_can_edit_a_collection (test_edit_delete.TestCollectionEditDelete.test_officer_can_edit_a_collection) ... ok
+test_only_officer_can_edit_or_delete (test_edit_delete.TestCollectionEditDelete.test_only_officer_can_edit_or_delete) ... ok
+test_delete_and_permissions (test_edit_delete.TestViolationEditDelete.test_delete_and_permissions) ... ok
+test_edit_and_resolve (test_edit_delete.TestViolationEditDelete.test_edit_and_resolve) ... ok
+test_edit_validation (test_edit_delete.TestViolationEditDelete.test_edit_validation) ... ok
+test_collections_file_matches_the_filters (test_excel.TestExcel.test_collections_file_matches_the_filters) ... ok
+test_collector_gets_only_his_puroks (test_excel.TestExcel.test_collector_gets_only_his_puroks) ... ok
+test_monthly_report_workbook (test_excel.TestExcel.test_monthly_report_workbook) ... ok
+test_permissions_and_bad_month (test_excel.TestExcel.test_permissions_and_bad_month) ... ok
+test_violations_file_and_status_filter (test_excel.TestExcel.test_violations_file_and_status_filter) ... ok
+test_rows_are_copied_and_checked (test_importer.TestAcquireFromRows.test_rows_are_copied_and_checked) ... ok
+test_violation_form_answers_unchanged (test_importer.TestFormStillUsesTheSameChecks.test_violation_form_answers_unchanged) ... ok
+test_bad_file_gets_a_clear_400 (test_importer.TestImportCollections.test_bad_file_gets_a_clear_400) ... ok
+test_export_then_import_round_trip (test_importer.TestImportCollections.test_export_then_import_round_trip) ... ok
+test_import_is_logged_as_a_pipeline_run (test_importer.TestImportCollections.test_import_is_logged_as_a_pipeline_run) ... ok
+test_only_officers_may_import (test_importer.TestImportCollections.test_only_officers_may_import) ... ok
+test_export_then_import_skips_what_is_saved (test_importer.TestImportViolations.test_export_then_import_skips_what_is_saved) ... ok
+test_only_officers (test_importer.TestImportViolations.test_only_officers) ... ok
+test_rows_are_checked_like_the_form (test_importer.TestImportViolations.test_rows_are_checked_like_the_form) ... ok
+test_cell_text (test_importer.TestReadRows.test_cell_text) ... ok
+test_csv_with_other_column_names (test_importer.TestReadRows.test_csv_with_other_column_names) ... ok
+test_files_that_cannot_be_imported (test_importer.TestReadRows.test_files_that_cannot_be_imported) ... ok
+test_header_under_a_title_and_total_row_is_skipped (test_importer.TestReadRows.test_header_under_a_title_and_total_row_is_skipped) ... ok
+test_too_many_rows (test_importer.TestReadRows.test_too_many_rows) ... ok
+test_tons_and_unchanged (test_models_db.TestCollectionRecord.test_tons_and_unchanged) ... ok
+test_database_from_the_purok_version_is_rebuilt (test_models_db.TestSchema.test_database_from_the_purok_version_is_rebuilt)
+Older demo databases had a puroks table. They are reset to the new layout. ... ok
+test_init_creates_tables_and_rejects_bad_weight (test_models_db.TestSchema.test_init_creates_tables_and_rejects_bad_weight) ... ok
+test_old_pipeline_runs_table_gets_new_columns (test_models_db.TestSchema.test_old_pipeline_runs_table_gets_new_columns) ... ok
+test_sample_file_has_20_plus_rows_and_the_pipeline_rejects_the_bad_ones (test_pipeline.TestDecemberSample.test_sample_file_has_20_plus_rows_and_the_pipeline_rejects_the_bad_ones) ... ok
+test_full_run_on_sample_csv (test_pipeline.TestPipeline.test_full_run_on_sample_csv) ... ok
+test_missing_file_marks_stage_failed (test_pipeline.TestPipeline.test_missing_file_marks_stage_failed) ... ok
+test_missing_file_raises (test_pipeline.TestPipeline.test_missing_file_raises) ... ok
+test_rate_spread (test_process.TestHelpers.test_rate_spread) ... ok
+test_tree_total_adds_up_every_level_recursively (test_process.TestHelpers.test_tree_total_adds_up_every_level_recursively) ... ok
+test_truck_load_returns_a_tuple (test_process.TestHelpers.test_truck_load_returns_a_tuple) ... ok
+test_diversion_rate_and_totals (test_process.TestProcessStage.test_diversion_rate_and_totals) ... ok
+test_empty_input (test_process.TestProcessStage.test_empty_input) ... ok
+test_just_below_target_needs_improvement (test_process.TestProcessStage.test_just_below_target_needs_improvement) ... ok
+test_one_summary_per_barangay_sorted (test_process.TestProcessStage.test_one_summary_per_barangay_sorted) ... ok
+test_one_summary_per_purok_and_rollup_per_barangay (test_process.TestProcessStage.test_one_summary_per_purok_and_rollup_per_barangay) ... ok
+test_target_boundary_is_compliant (test_process.TestProcessStage.test_target_boundary_is_compliant) ... ok
+test_bad_month_is_400 (test_report.TestMonthlyReport.test_bad_month_is_400) ... ok
+test_december_rolls_into_next_year_correctly (test_report.TestMonthlyReport.test_december_rolls_into_next_year_correctly) ... ok
+test_month_with_no_data_is_empty_not_error (test_report.TestMonthlyReport.test_month_with_no_data_is_empty_not_error) ... ok
+test_months_list_newest_first (test_report.TestMonthlyReport.test_months_list_newest_first) ... ok
+test_other_month_is_separate (test_report.TestMonthlyReport.test_other_month_is_separate) ... ok
+test_report_page_loads_when_logged_in (test_report.TestMonthlyReport.test_report_page_loads_when_logged_in) ... ok
+test_requires_login_and_page_redirects (test_report.TestMonthlyReport.test_requires_login_and_page_redirects) ... ok
+test_totals_and_statuses_for_one_month (test_report.TestMonthlyReport.test_totals_and_statuses_for_one_month) ... ok
+test_add_purok_validation_duplicates_and_roles (test_routes_puroks.TestPuroks.test_add_purok_validation_duplicates_and_roles) ... ok
+test_lists_barangays_with_purok_counts_and_puroks (test_routes_puroks.TestPuroks.test_lists_barangays_with_purok_counts_and_puroks) ... ok
+test_officer_can_add_a_purok_then_collections_accept_it (test_routes_puroks.TestPuroks.test_officer_can_add_a_purok_then_collections_accept_it) ... ok
+test_officer_can_rename_a_purok_and_old_records_follow (test_routes_puroks.TestPuroks.test_officer_can_rename_a_purok_and_old_records_follow) ... ok
+test_rename_purok_validation_and_roles (test_routes_puroks.TestPuroks.test_rename_purok_validation_and_roles) ... ok
+test_bad_time_is_rejected (test_routes_puroks.TestRouteTime.test_bad_time_is_rejected) ... ok
+test_time_defaults_saves_and_updates (test_routes_puroks.TestRouteTime.test_time_defaults_saves_and_updates) ... ok
+test_collector_can_be_assigned_and_filtered_as_mine (test_routes_puroks.TestRoutes.test_collector_can_be_assigned_and_filtered_as_mine) ... ok
+test_create_list_edit_delete (test_routes_puroks.TestRoutes.test_create_list_edit_delete) ... ok
+test_only_officers_change_routes (test_routes_puroks.TestRoutes.test_only_officers_change_routes) ... ok
+test_validation (test_routes_puroks.TestRoutes.test_validation) ... ok
+test_reset_starts_again (test_scripts.TestSeedScript.test_reset_starts_again) ... ok
+test_seeds_an_empty_database_once (test_scripts.TestSeedScript.test_seeds_an_empty_database_once) ... ok
+test_demo_account_can_log_in_and_see_summary (test_seed.TestSeed.test_demo_account_can_log_in_and_see_summary) ... ok
+test_meets_minimum_record_counts (test_seed.TestSeed.test_meets_minimum_record_counts) ... ok
+test_second_seed_does_nothing (test_seed.TestSeed.test_second_seed_does_nothing) ... ok
+test_seed_logs_one_real_pipeline_run_with_rejects (test_seed.TestSeed.test_seed_logs_one_real_pipeline_run_with_rejects) ... ok
+test_seeded_data_has_both_statuses (test_seed.TestSeed.test_seeded_data_has_both_statuses) ... ok
+test_late_collectors_are_texted_once_a_day (test_sms.TestLateAndReminderTexts.test_late_collectors_are_texted_once_a_day) ... ok
+test_only_officers_send_bulk_texts (test_sms.TestLateAndReminderTexts.test_only_officers_send_bulk_texts) ... ok
+test_reminders_list_each_collectors_routes (test_sms.TestLateAndReminderTexts.test_reminders_list_each_collectors_routes) ... ok
+test_bad_numbers_raise (test_sms.TestNumbersAndText.test_bad_numbers_raise) ... ok
+test_message_is_trimmed_and_limited (test_sms.TestNumbersAndText.test_message_is_trimmed_and_limited) ... ok
+test_philippine_numbers_become_plus_63 (test_sms.TestNumbersAndText.test_philippine_numbers_become_plus_63) ... ok
+test_provider_needs_its_key (test_sms.TestProviders.test_provider_needs_its_key) ... ok
+test_sample_numbers_are_never_texted_for_real (test_sms.TestProviders.test_sample_numbers_are_never_texted_for_real) ... ok
+test_semaphore_request_and_refusal (test_sms.TestProviders.test_semaphore_request_and_refusal) ... ok
+test_test_mode_sends_nothing (test_sms.TestProviders.test_test_mode_sends_nothing) ... ok
+test_textbee_refusal_and_network_failure (test_sms.TestProviders.test_textbee_refusal_and_network_failure) ... ok
+test_textbee_request (test_sms.TestProviders.test_textbee_request) ... ok
+test_bad_requests (test_sms.TestSmsApi.test_bad_requests) ... ok
+test_live_provider_failure_does_not_crash (test_sms.TestSmsApi.test_live_provider_failure_does_not_crash) ... ok
+test_person_without_number_is_logged_as_failed (test_sms.TestSmsApi.test_person_without_number_is_logged_as_failed) ... ok
+test_send_in_test_mode_is_logged (test_sms.TestSmsApi.test_send_in_test_mode_is_logged) ... ok
+test_who_can_see_and_send (test_sms.TestSmsApi.test_who_can_see_and_send) ... ok
+test_contacts_have_ids_for_the_text_link (test_sms.TestSmsPage.test_contacts_have_ids_for_the_text_link) ... ok
+test_page_and_menu (test_sms.TestSmsPage.test_page_and_menu) ... ok
+test_full_run_saves_rows_and_logs_every_stage (test_store.TestPipelineWithDatabase.test_full_run_saves_rows_and_logs_every_stage) ... ok
+test_saves_rows_without_adding_barangays (test_store.TestStoreStage.test_saves_rows_without_adding_barangays) ... ok
+test_second_run_rejects_already_stored (test_store.TestStoreStage.test_second_run_rejects_already_stored) ... ok
+test_unknown_barangay_is_rejected_with_a_reason_and_not_created (test_store.TestStoreStage.test_unknown_barangay_is_rejected_with_a_reason_and_not_created) ... ok
+test_no_page_has_its_own_dark_theme_or_colours (test_system_tests_page.TestOneTheme.test_no_page_has_its_own_dark_theme_or_colours) ... ok
+test_shared_pager_is_10_rows_and_used_by_every_sorted_table (test_system_tests_page.TestPagesOfTen.test_shared_pager_is_10_rows_and_used_by_every_sorted_table) ... ok
+test_empty_output_is_unknown (test_system_tests_page.TestParse.test_empty_output_is_unknown) ... ok
+test_every_test_and_the_totals (test_system_tests_page.TestParse.test_every_test_and_the_totals) ... ok
+test_ok_run_and_older_python_names (test_system_tests_page.TestParse.test_ok_run_and_older_python_names) ... ok
+test_saved_file_is_read (test_system_tests_page.TestParse.test_saved_file_is_read) ... ok
+test_crash_becomes_a_message (test_system_tests_page.TestRunner.test_crash_becomes_a_message) ... ok
+test_one_run_at_a_time_and_result_kept (test_system_tests_page.TestRunner.test_one_run_at_a_time_and_result_kept) ... ok
+test_real_command_uses_a_throwaway_database (test_system_tests_page.TestRunner.test_real_command_uses_a_throwaway_database) ... ok
+test_roles_and_run (test_system_tests_page.TestTestsApi.test_roles_and_run) ... ok
+test_missing_file_still_raises (test_upload.TestAcquireStream.test_missing_file_still_raises) ... ok
+test_short_rows_become_empty_strings (test_upload.TestAcquireStream.test_short_rows_become_empty_strings) ... ok
+test_stream_input_and_row_numbers (test_upload.TestAcquireStream.test_stream_input_and_row_numbers) ... ok
+test_bad_rows_are_rejected_with_reasons_and_row_numbers (test_upload.TestUpload.test_bad_rows_are_rejected_with_reasons_and_row_numbers) ... ok
+test_empty_file_too_many_rows_and_wrong_type (test_upload.TestUpload.test_empty_file_too_many_rows_and_wrong_type) ... ok
+test_header_case_bom_and_extra_columns_are_tolerated (test_upload.TestUpload.test_header_case_bom_and_extra_columns_are_tolerated) ... ok
+test_missing_column_is_400_and_logged_as_failed (test_upload.TestUpload.test_missing_column_is_400_and_logged_as_failed) ... ok
+test_no_file_and_non_utf8_are_400 (test_upload.TestUpload.test_no_file_and_non_utf8_are_400) ... ok
+test_oversized_upload_is_413_json (test_upload.TestUpload.test_oversized_upload_is_413_json) ... ok
+test_permissions (test_upload.TestUpload.test_permissions) ... ok
+test_pipeline_page_needs_login (test_upload.TestUpload.test_pipeline_page_needs_login) ... ok
+test_run_history_and_reject_details (test_upload.TestUpload.test_run_history_and_reject_details) ... ok
+test_same_file_twice_is_not_stored_twice (test_upload.TestUpload.test_same_file_twice_is_not_stored_twice) ... ok
+test_valid_file_runs_all_five_stages_and_saves (test_upload.TestUpload.test_valid_file_runs_all_five_stages_and_saves) ... ok
+test_cannot_delete_yourself_or_the_last_officer (test_users.TestUsers.test_cannot_delete_yourself_or_the_last_officer) ... ok
+test_create_validation (test_users.TestUsers.test_create_validation) ... ok
+test_delete_user_and_unknown_id (test_users.TestUsers.test_delete_user_and_unknown_id) ... ok
+test_duplicate_username_is_409_even_with_other_capitals (test_users.TestUsers.test_duplicate_username_is_409_even_with_other_capitals) ... ok
+test_edit_name_role_and_password (test_users.TestUsers.test_edit_name_role_and_password) ... ok
+test_edit_without_password_keeps_the_old_one (test_users.TestUsers.test_edit_without_password_keeps_the_old_one) ... ok
+test_list_never_shows_password_hashes (test_users.TestUsers.test_list_never_shows_password_hashes) ... ok
+test_new_user_can_log_in_straight_away (test_users.TestUsers.test_new_user_can_log_in_straight_away) ... ok
+test_only_officers_manage_users (test_users.TestUsers.test_only_officers_manage_users) ... ok
+test_future_date_is_rejected (test_validate.TestValidateStage.test_future_date_is_rejected) ... ok
+test_negative_weight_is_rejected_with_reason (test_validate.TestValidateStage.test_negative_weight_is_rejected_with_reason) ... ok
+test_today_allowed_but_tomorrow_rejected (test_validate.TestValidateStage.test_today_allowed_but_tomorrow_rejected) ... ok
+test_unknown_waste_type_and_bad_date_rejected (test_validate.TestValidateStage.test_unknown_waste_type_and_bad_date_rejected) ... ok
+test_valid_row_is_kept (test_validate.TestValidateStage.test_valid_row_is_kept) ... ok
+test_weight_boundaries (test_validate.TestValidateStage.test_weight_boundaries) ... ok
+test_failure_after_a_good_answer_reuses_it_as_stale (test_weather.TestWeather.test_failure_after_a_good_answer_reuses_it_as_stale) ... ok
+test_failure_without_cache_gives_friendly_message (test_weather.TestWeather.test_failure_without_cache_gives_friendly_message) ... ok
+test_good_answer_is_converted_and_rain_is_flagged (test_weather.TestWeather.test_good_answer_is_converted_and_rain_is_flagged) ... ok
+test_http_error_and_garbage_body_are_handled (test_weather.TestWeather.test_http_error_and_garbage_body_are_handled) ... ok
+test_second_call_inside_30_minutes_uses_the_cache (test_weather.TestWeather.test_second_call_inside_30_minutes_uses_the_cache) ... ok
+test_logged_in_gets_200_even_when_open_meteo_is_down (test_weather.TestWeatherApi.test_logged_in_gets_200_even_when_open_meteo_is_down) ... ok
+test_needs_login (test_weather.TestWeatherApi.test_needs_login) ... ok
+
+----------------------------------------------------------------------
+Ran 241 tests in 22.662s
+
+OK

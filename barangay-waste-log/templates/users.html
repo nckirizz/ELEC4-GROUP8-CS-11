@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <style>
+    .grid { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:3px; }
+    .msg { margin-top:8px; font-size:.9rem; min-height:1.2em; }
+    dialog { width:min(440px,92vw); } dialog::backdrop { background:rgba(0,0,0,.5); }
+    .row { display:flex; gap:8px; margin-top:12px; } .row button { margin:0; }
+    td:first-child { white-space:nowrap; }
+  </style>
+  <script src="/static/app.js"></script>
+</head>
+<body>
+{% include "_nav.html" %}
+<main>
+  <h1>User accounts <span class="qtip" data-tip="Officers add, edit and remove accounts. Passwords are stored hashed and are never shown. Phone numbers appear on the Contacts page."></span></h1>
+
+  <section class="card">
+    <h2>Add a user</h2>
+    <div class="grid">
+      <div><label for="n-username">Username</label><input id="n-username" autocomplete="off" placeholder="juan.delacruz"></div>
+      <div><label for="n-name">Full name</label><input id="n-name" autocomplete="off"></div>
+      <div><label for="n-role">Role</label>
+        <select id="n-role"><option value="collector">Garbage collector</option><option value="officer">Barangay environment officer</option><option value="enro">Municipal ENRO</option></select></div>
+      <div class="area-field"><label for="n-area">Area (collectors) <span class="qtip" data-tip="The barangays this collector covers. Hold Ctrl to pick more than one, and choose barangays close to each other. Routes can only be given to a collector who covers that barangay."></span></label>
+        <select id="n-area" multiple size="4"></select></div>
+      <div><label for="n-phone">Phone (optional)</label><input id="n-phone" inputmode="tel" placeholder="0917 123 4567" maxlength="16"></div>
+      <div><label for="n-pass">Password (8+ characters)</label><input id="n-pass" type="password" autocomplete="new-password"></div>
+    </div>
+    <button class="primary" id="n-save">Create user</button>
+    <div class="msg" id="n-msg" role="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>All users <span class="sub" id="count"></span></h2>
+    <label for="filter">Filter by role or name</label>
+    <input id="filter" placeholder="Type to filter" style="margin-bottom:10px">
+    <div class="scroll"><table id="t-users">
+      <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Phone</th><th>Area</th><th class="nosort">Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6">Loading...</td></tr></tbody>
+    </table></div>
+    <div class="msg" id="t-msg" role="status"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2>Edit user <span id="e-username"></span></h2>
+  <label for="e-name">Full name</label><input id="e-name">
+  <label for="e-phone" style="margin-top:8px">Phone</label><input id="e-phone" inputmode="tel" placeholder="0917 123 4567" maxlength="16">
+  <label for="e-role" style="margin-top:8px">Role</label>
+  <select id="e-role"><option value="collector">Garbage collector</option><option value="officer">Barangay environment officer</option><option value="enro">Municipal ENRO</option></select>
+  <div class="area-field"><label for="e-area" style="margin-top:8px">Area (collectors, hold Ctrl for more than one)</label>
+  <select id="e-area" multiple size="4"></select></div>
+  <label for="e-pass" style="margin-top:8px">New password (leave empty to keep the old one)</label><input id="e-pass" type="password" autocomplete="new-password">
+  <div class="msg err" id="e-msg"></div>
+  <div class="row"><button class="primary" id="e-save">Save</button><button id="e-cancel">Cancel</button></div>
+</dialog>
+
+<script>
+const ROLE = { officer: "Officer", collector: "Collector", enro: "ENRO" };
+let users = [], me = null, editing = null;
+
+function draw() {
+  const q = $("filter").value.trim().toLowerCase();
+  const shown = users.filter((u) => !q || (u.username + " " + u.full_name + " " + u.role).toLowerCase().includes(q));
+  $("count").textContent = "(" + shown.length + " of " + users.length + ")";
+  $("rows").innerHTML = shown.length ? shown.map((u) =>
+    `<tr><td>${esc(u.username)}</td><td>${esc(u.full_name)}</td><td>${esc(ROLE[u.role] || u.role)}</td><td>${esc(u.phone || "")}</td><td>${esc((u.area || []).join(", "))}</td>
+     <td><button class="small" data-edit="${u.id}">Edit</button>
+         <button class="small danger" data-del="${u.id}" ${u.id === me.id ? "disabled title='This is you'" : ""}>Delete</button></td></tr>`).join("")
+    : '<tr><td colspan="6">No users match.</td></tr>';
+}
+
+async function load() {
+  const res = await call("GET", "/api/users");
+  if (!res.ok) { window.location = "/"; return; }
+  users = res.data; draw();
+}
+
+$("filter").addEventListener("input", draw);
+
+$("n-save").addEventListener("click", async () => {
+  const res = await call("POST", "/api/users", { username: $("n-username").value, full_name: $("n-name").value,
+                                                 role: $("n-role").value, password: $("n-pass").value, phone: $("n-phone").value, area: picked("n-area") });
+  $("n-msg").className = "msg " + (res.ok ? "ok" : "err");
+  $("n-msg").textContent = res.ok ? "User " + res.data.username + " created. They can log in now." : res.data.error;
+  if (res.ok) { $("n-username").value = $("n-name").value = $("n-pass").value = $("n-phone").value = ""; load(); }
+});
+
+$("rows").addEventListener("click", async (ev) => {
+  const edit = ev.target.dataset.edit, del = ev.target.dataset.del;
+  if (edit) {
+    editing = users.find((u) => u.id === Number(edit));
+    $("e-username").textContent = "(" + editing.username + ")";
+    $("e-name").value = editing.full_name; $("e-phone").value = editing.phone || ""; $("e-role").value = editing.role; pick("e-area", editing.area || []); showArea("e"); $("e-pass").value = ""; $("e-msg").textContent = "";
+    $("dlg").showModal();
+  } else if (del) {
+    const u = users.find((x) => x.id === Number(del));
+    if (!confirm("Delete the account " + u.username + "? This cannot be undone.")) return;
+    const res = await call("DELETE", "/api/users/" + u.id);
+    $("t-msg").className = "msg " + (res.ok ? "ok" : "err");
+    $("t-msg").textContent = res.ok ? "User deleted." : res.data.error;
+    if (res.ok) load();
+  }
+});
+
+$("e-cancel").addEventListener("click", () => $("dlg").close());
+$("e-save").addEventListener("click", async () => {
+  const body = { full_name: $("e-name").value, role: $("e-role").value, phone: $("e-phone").value, area: picked("e-area") };
+  if ($("e-pass").value) body.password = $("e-pass").value;
+  const res = await call("PUT", "/api/users/" + editing.id, body);
+  if (!res.ok) { $("e-msg").textContent = res.data.error; return; }
+  $("dlg").close(); $("t-msg").className = "msg ok"; $("t-msg").textContent = "User updated."; load();
+});
+
+const picked = (id) => [...$(id).selectedOptions].map((o) => o.value).filter(Boolean);
+const pick = (id, names) => [...$(id).options].forEach((o) => { o.selected = names.includes(o.value); });
+// The area only applies to collectors, so it is hidden for the other roles.
+const showArea = (p) => { $(p + "-area").closest(".area-field").style.display = $(p + "-role").value === "collector" ? "" : "none"; };
+$("n-role").addEventListener("change", () => showArea("n"));
+$("e-role").addEventListener("change", () => showArea("e"));
+
+(async () => {
+  await loadAreas();
+  fillBarangays("n-area"); fillBarangays("e-area");
+  [...document.querySelectorAll("#n-area option, #e-area option")].forEach((o) => { o.selected = false; });
+  const res = await fetch("/api/me");
+  if (!res.ok) { window.location = "/login"; return; }
+  me = await res.json();
+  await load();
+  enableSort($("t-users"));
+})();
+</script>
+</body>
+</html>

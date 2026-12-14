@@ -47,11 +47,11 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - **Draw a route**: on the Routes page an officer clicks "Draw this route" and clicks along the roads on the map (Undo point, Save, Cancel). The line is saved with the route (`routes.path`, a JSON list of points inside Lingayen) and everyone sees it; a route that is not drawn yet shows a sample line in its purok.
 - **Mark as done**: on his home page the collector taps "Mark as done", enters the kilos per waste type, and they are saved as today's collections for that purok (through the same Validate, Clean and Store stages) while the route is marked finished; Undo removes the mark and the kilos saved with that tap (collections typed in on the Collections page stay). The officer's Routes page shows a Today column (done with the time, or not yet) and a line such as "Today (Thu): 3 of 6 routes done".
 - **Collectors work only on their own puroks**: the forms list only the barangays and puroks on the collector's routes, the server refuses anything else (403), and his lists show only those puroks (a collector with no routes yet falls back to his area). Each saved record keeps who logged it.
-- **Barangays and puroks** page (officers, under Manage): all 32 barangays of Lingayen with their puroks; add and rename puroks ("purok1" is tidied to "Purok 1"). Every barangay dropdown lists the four sample barangays first and the other 28 below, and the dashboard can show all 32.
+- **Barangays and puroks** page (officers, under Manage): all 32 barangays of Lingayen with their puroks; add and rename puroks ("purok1" is tidied to "Purok 1"). All 32 barangays have sample puroks, routes, collections and violations, so every dropdown, the dashboard and the report cover the whole town.
 - Routes and schedule per purok with day **and collection time**, the collector and his phone number, and a **route map** (OpenStreetMap through Leaflet) with the garbage truck at the start: the line an officer drew, or a sample line (snapped to roads with OSRM) until one is drawn.
 - Dashboard with stat cards, compliance per barangay and per purok, and the weather card at the top of the collector's home page (collectors are the ones out on the route; the officer and ENRO dashboards stay focused on compliance numbers).
 - **Sort controls** on every table: click a heading or use the "Sort by" box (dashboard, report, collections, violations, routes, barangays, accounts, contacts).
-- **Pages of 10 rows** on every list (collections, violations, routes, barangays, accounts, contacts, dashboard, report, pipeline, SMS log, tests): "Showing 11–20 of 1,113" with Previous, page numbers and Next. Sorting and filters work on all rows, not only the page on screen, and printing shows every row (`paginate()` in `static/app.js`).
+- **Pages of 10 rows** on every list (collections, violations, routes, barangays, accounts, contacts, dashboard, report, pipeline, SMS log, tests): "Showing 11–20 of 4,341" with Previous, page numbers and Next. Sorting and filters work on all rows, not only the page on screen, and printing shows every row (`paginate()` in `static/app.js`).
 - **Import** next to every Download Excel (officers): choose an `.xlsx` or `.csv` file and the rows are added. The file that Download Excel gives can be edited in Excel and imported back: the title lines and the Total row are skipped, rows already saved are counted and skipped, and every other problem is listed with its row number. Collection imports go through all five pipeline stages and show up in the pipeline run log (`services/importer.py`).
 - **Text messages (SMS)** (officers send, ENRO can read the log; under Manage): one click texts every collector his routes for today, or texts the collectors whose routes are late (each route once a day); the dashboard's late-route card has the same button; an officer can also write his own message to one person, all collectors, the collectors of one barangay, all officers or all ENRO staff (Contacts has a Text link per person). Every text is saved in the SMS log with its status. It sends through TextBee (free, from an Android phone's SIM) or Semaphore (Philippine gateway); without a key it runs in **test mode** (texts are checked and logged but not sent). See section 11.
 - **System tests** page (officers and ENRO, under Manage): shows whether the system PASSED or FAILED its unit tests, with every test and its result, read from `docs/test-results.txt`; an officer can run all tests again on the server (in a separate process with a throw-away database).
@@ -59,7 +59,7 @@ The group's compliance target is a **diversion rate of 50%**. This is **our own 
 - **Contacts** page: officers, collectors and ENRO with phone numbers (made-up sample numbers).
 - Monthly compliance report with charts (kilograms by waste type, diversion rate against the target), sortable tables and a print button.
 - Five-stage data pipeline with CSV upload, a run log and a rejected-rows list.
-- User accounts with phone numbers and, for collectors, an **area** (the barangays they cover, chosen close together: collectors 01-10 cover Maniboc and Pangapisan North, 11-20 cover Libsong East and Poblacion). A route can only be given to a collector who covers that barangay, and a new route shows up at once on that collector's home page and My routes.
+- User accounts with phone numbers and, for collectors, an **area** (the barangays they cover, grouped by their real map positions into 10 areas with two collectors each: for example collectors 01-02 cover Maniboc, Pangapisan North, Pangapisan Sur and Dorongan, and 19-20 cover Estanza and Sabangan). A route can only be given to a collector who covers that barangay, and a new route shows up at once on that collector's home page and My routes.
 - Dashboard **month picker**: all months or one month; the stat cards and both compliance tables follow it (a purok's rating is for the chosen month, so "puroks needing improvement" changes with the month).
 - Dashboard stat cards include **barangays covered** (out of 32). "Puroks needing improvement" counts only puroks that already have collections, so a new purok is rated after its first collection.
 - Architecture page and a Compare page (AI slop vs. engineered).
@@ -298,11 +298,13 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 | Main table | Sample records |
 |---|---|
 | users | 60 (each with a made-up sample phone number) |
-| barangays (real Lingayen names) | 32 |
-| puroks | 32 (Purok 1 to 8 in Libsong East, Maniboc, Pangapisan North and Poblacion) |
-| routes | 32 |
-| collections | 1,113 (October and November 2026) |
-| violations | 90 |
+| barangays (real Lingayen names) | 32, every one with puroks and data |
+| puroks | 125: Purok 1 to 8 in Libsong East, Maniboc, Pangapisan North and Poblacion, and 3 to 8 in each of the other 28 barangays (about one per 1,000 people, from the 2020 census on PhilAtlas) |
+| routes | 125 (one per purok, Mon to Sat, no collector has two routes at the same time) |
+| collections | 4,341 (October and November 2026; smaller puroks put out less garbage) |
+| violations | 300 |
+
+The purok names and counts are made up for the demo (Lingayen's real purok lists are not published together). The barangay names, centres and populations are real, from [PhilAtlas](https://www.philatlas.com/luzon/r01/pangasinan/lingayen.html).
 
 **Test accounts for the panel** (test data only, password `waste2026`): `officer01`, `collector01`, `enro01`. Passwords are stored hashed. Names are made up.
 
@@ -312,7 +314,7 @@ Seed command: `python -m scripts.seed` (add `--reset` to start again). Sample CS
 python -m unittest discover -s tests -v
 ```
 
-234 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script, the Excel export and import, the weather service and the SMS service (every outside call is mocked with `unittest.mock.patch`: success, refusal, timeout, cache), the System tests page and the one-theme rule. `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+241 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script, the Excel export and import, the weather service and the SMS service (every outside call is mocked with `unittest.mock.patch`: success, refusal, timeout, cache), the System tests page and the one-theme rule. `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 The saved output is `docs/test-results.txt`, made with the command from the requirements:
 

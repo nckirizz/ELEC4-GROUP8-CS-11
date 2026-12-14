@@ -1,0 +1,60 @@
+{# Shared top bar. The menu depends on the logged-in role, so each role only sees what it can use. #}
+{% set role = session.get("role") %}
+{% set admin = [] %}
+{% set admin_label = "Manage" %}
+{% if role == "officer" %}
+  {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "Routes"), ("/report", "Report"), ("/contacts", "Contacts")] %}
+  {% set admin = [("/barangays", "Barangays and puroks"), ("/pipeline", "Data pipeline"), ("/users", "Accounts"), ("/sms", "Text messages (SMS)"), ("/tests", "System tests")] %}
+  {% set role_label = "Officer" %}
+{% elif role == "collector" %}
+  {% set links = [("/", "Home"), ("/collections", "Collections"), ("/violations", "Violations"), ("/routes", "My routes"), ("/contacts", "Contacts")] %}
+  {% set role_label = "Collector" %}
+{% elif role == "enro" %}
+  {% set links = [("/", "Dashboard"), ("/collections", "Collections"), ("/violations", "Violations"), ("/report", "Report"), ("/contacts", "Contacts")] %}
+  {% set admin = [("/pipeline", "Data pipeline"), ("/sms", "Text messages (SMS)"), ("/tests", "System tests")] %}
+  {% set admin_label = "More" %}
+  {% set role_label = "ENRO" %}
+{% else %}
+  {% set links = [] %}
+  {% set role_label = "" %}
+{% endif %}
+<header class="site-nav">
+  <div class="nav-in">
+    <a class="brand" href="/"><span class="plate">{{ app_name }}</span></a>
+    <nav class="nav-links" aria-label="Main">
+      {% for href, label in links %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+      {% if admin %}
+      <details>
+        <summary{% if request.path in admin | map("first") | list %} class="current"{% endif %}>{{ admin_label }}</summary>
+        <div class="menu">
+          {% for href, label in admin %}<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+        </div>
+      </details>
+      {% endif %}
+      <details>
+        <summary{% if request.path in ["/architecture", "/compare"] %} class="current"{% endif %}>About</summary>
+        <div class="menu">
+          <a href="/architecture"{% if request.path == "/architecture" %} aria-current="page"{% endif %}>How it works (architecture)</a>
+          <a href="/compare"{% if request.path == "/compare" %} aria-current="page"{% endif %}>UI before and after</a>
+        </div>
+      </details>
+    </nav>
+    <div class="nav-right">
+      {% if role %}
+        <span class="who-text"><b id="who">{{ session.get("name") }}</b> &middot; {{ role_label }}</span>
+        <button id="logout" type="button">Log out</button>
+      {% else %}
+        <a class="btn" href="/login">Log in</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<script>
+(function () {
+  var b = document.getElementById("logout");
+  if (b) b.addEventListener("click", async function () {
+    await fetch("/api/logout", { method: "POST" });
+    window.location = "/login";
+  });
+})();
+</script>

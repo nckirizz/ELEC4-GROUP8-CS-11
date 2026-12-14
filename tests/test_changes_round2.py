@@ -54,8 +54,8 @@ class TestMonthFilter(Base):
         rows = self.client.get("/api/collections?month=2026-10").get_json()
         self.assertEqual([r["collected_on"] for r in rows], ["2026-10-05"])
         self.assertEqual(self.client.get("/api/collections?month=October").status_code, 400)
-        self.assertEqual(self.client.get("/api/collections?limit=2001").status_code, 400)
-        self.assertEqual(self.client.get("/api/collections?limit=2000").status_code, 200)
+        self.assertEqual(self.client.get("/api/collections?limit=10001").status_code, 400)
+        self.assertEqual(self.client.get("/api/collections?limit=10000").status_code, 200)
 
 
 class TestPages(Base):
@@ -114,7 +114,7 @@ class TestSeedHasOctober(unittest.TestCase):
         c = app.test_client()
         c.post("/api/login", json={"username": "officer01", "password": "waste2026"})
         self.assertEqual(c.get("/api/reports/months").get_json(), ["2026-11", "2026-10"])
-        self.assertGreater(len(c.get("/api/collections?month=2026-10&limit=2000").get_json()), 200)
+        self.assertGreater(len(c.get("/api/collections?month=2026-10&limit=10000").get_json()), 200)
         contacts = c.get("/api/contacts").get_json()
         self.assertEqual(len(contacts), 60)
         self.assertTrue(all(x["phone"].startswith("0900 000") for x in contacts))
@@ -178,11 +178,16 @@ class TestCollectorArea(Base):
         c = app.test_client()
         c.post("/api/login", json={"username": "officer01", "password": "waste2026"})
         users = {u["username"]: u for u in c.get("/api/users").get_json()}
-        self.assertEqual(users["collector01"]["area"], ["Maniboc", "Pangapisan North"])
-        self.assertEqual(users["collector20"]["area"], ["Libsong East", "Poblacion"])
-        for r in c.get("/api/routes").get_json():                 # every seeded route respects the areas
+        self.assertEqual(users["collector01"]["area"], ["Maniboc", "Pangapisan North", "Pangapisan Sur", "Dorongan"])
+        self.assertEqual(users["collector20"]["area"], ["Estanza", "Sabangan"])
+        covered = {b for u in users.values() if u["role"] == "collector" for b in u["area"]}
+        self.assertEqual(len(covered), 32)                         # every barangay has collectors
+        routes = c.get("/api/routes").get_json()
+        for r in routes:                                           # every seeded route respects the areas
             who = next(u for u in users.values() if u["id"] == r["collector_id"])
             self.assertIn(r["barangay"], who["area"])
+        slots = [(r["collector_id"], r["day"], r["time"]) for r in routes]
+        self.assertEqual(len(slots), len(set(slots)))             # no collector has two routes at the same time
 
 
 class TestCollectorOwnPuroks(unittest.TestCase):
@@ -192,11 +197,18 @@ class TestCollectorOwnPuroks(unittest.TestCase):
         self.client = create_app(os.path.join(tempfile.mkdtemp(), "o.db"), seed=True).test_client()
         self.client.post("/api/login", json={"username": "collector01", "password": "waste2026"})
 
+    def my_puroks(self):
+        """(barangay, purok) of every route collector01 has."""
+        return {(r["barangay"], r["purok"]) for r in self.client.get("/api/routes?mine=1").get_json()}
+
     def test_collector_logs_only_on_his_routes(self):
         mine = self.client.get("/api/puroks?mine=1").get_json()
-        self.assertEqual({(p["barangay"], p["name"]) for p in mine},
-                         {("Maniboc", "Purok 1"), ("Pangapisan North", "Purok 3")})
-        ok = self.client.post("/api/collections", json={"date": "2026-12-01", "barangay": "Maniboc", "purok": "Purok 1",
+        expected = self.my_puroks()
+        self.assertTrue(expected)
+        self.assertEqual({(p["barangay"], p["name"]) for p in mine}, expected)
+        self.assertTrue(all(b in ("Maniboc", "Pangapisan North", "Pangapisan Sur", "Dorongan") for b, _ in expected))
+        barangay, purok = sorted(expected)[0]
+        ok = self.client.post("/api/collections", json={"date": "2026-12-01", "barangay": barangay, "purok": purok,
                                                         "waste_type": "recyclable", "weight_kg": 5})
         self.assertEqual(ok.status_code, 201)
         no = self.client.post("/api/collections", json={"date": "2026-12-01", "barangay": "Poblacion", "purok": "Purok 1",
@@ -207,16 +219,22 @@ class TestCollectorOwnPuroks(unittest.TestCase):
         self.assertEqual(no.status_code, 403)
 
     def test_collector_sees_only_his_puroks(self):
-        rows = self.client.get("/api/collections?limit=2000").get_json()
+        rows = self.client.get("/api/collections?limit=10000").get_json()
+        mine = self.my_puroks()
         self.assertTrue(rows)
-        self.assertEqual({(r["barangay"], r["purok"]) for r in rows}, {("Maniboc", "Purok 1"), ("Pangapisan North", "Purok 3")})
-        self.assertTrue(all((v["barangay"], v["purok"]) in {("Maniboc", "Purok 1"), ("Pangapisan North", "Purok 3")}
-                            for v in self.client.get("/api/violations").get_json()))
+        self.assertEqual({(r["barangay"], r["purok"]) for r in rows}, mine)
+        self.assertTrue(all((v["barangay"], v["purok"]) in mine for v in self.client.get("/api/violations").get_json()))
 
     def test_officer_still_sees_everything(self):
         self.client.post("/api/logout")
         self.client.post("/api/login", json={"username": "officer01", "password": "waste2026"})
-        self.assertEqual(len(self.client.get("/api/collections?limit=2000").get_json()), 1113)
+        import sqlite3
+        db = sqlite3.connect(self.client.application.config["DATABASE_PATH"])
+        total = db.execute("SELECT COUNT(*) FROM collections").fetchone()[0]
+        db.close()
+        rows = self.client.get("/api/collections?limit=10000").get_json()
+        self.assertEqual(len(rows), total)
+        self.assertEqual(len({r["barangay"] for r in rows}), 32)      # all 32 barangays have collections
 
 
 class TestRouteDone(TestCollectorOwnPuroks):
