@@ -38,7 +38,8 @@ class TestApp(unittest.TestCase):
         c = app.test_client()
         c.post("/api/login", json={"username": "enro", "password": "pw-enro"})
         self.assertIn(b"/static/weather.js", c.get("/").data)
-        script = c.get("/static/weather.js").data
+        with c.get("/static/weather.js") as res:           # close the static file after reading it
+            script = res.data
         self.assertIn(b"weatherFromBrowser", script)
         self.assertIn(b"api.open-meteo.com", script)
 

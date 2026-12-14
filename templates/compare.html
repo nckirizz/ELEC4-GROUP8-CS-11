@@ -4,33 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI slop vs. engineered - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
   <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc; --good:#2f8f4e; --bad:#c2562f; --code:#eef1ec; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731; --good:#58c47a; --bad:#e8805a; --code:#161c18; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
-    main { max-width:1000px; margin:0 auto; padding:20px 16px 56px; }
-    h1 { font-size:1.5rem; margin:0 0 6px; } h2 { font-size:1.15rem; margin:0 0 10px; } h3 { font-size:1rem; margin:0 0 8px; }
-    .sub, .muted { color:var(--muted); } .sub { margin:0 0 18px; }
-    .top { display:flex; gap:16px; font-size:.9rem; margin-bottom:10px; }
-    .top a { color:var(--good); font-weight:600; text-decoration:none; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:18px; }
+    :root { --code:#eef7f1; }
+    h3 { font-size:1rem; margin:0 0 8px; } .muted { color:var(--muted); }
     .pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
     .pair figure { margin:0; } .pair figcaption { font-size:.85rem; margin-top:6px; color:var(--muted); }
     .pair img { width:100%; height:auto; border:1px solid var(--line); border-radius:8px; display:block; }
     .phones img { max-width:260px; margin:0 auto; }
     .tag { display:inline-block; font-size:.75rem; font-weight:700; padding:2px 8px; border-radius:20px; margin-bottom:6px; }
     .tag.slop { background:var(--bad); color:#fff; } .tag.good { background:var(--good); color:#fff; }
-    .scroll { overflow-x:auto; }
-    table { width:100%; border-collapse:collapse; font-size:.9rem; }
-    th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+    td { vertical-align:top; }
     td.area { font-weight:600; white-space:nowrap; }
     .ok { color:var(--good); font-weight:700; } .fail { color:var(--bad); font-weight:700; }
     pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px; overflow-x:auto; font-size:.8rem; margin:0; }
     @media (max-width: 700px) { .pair { grid-template-columns:minmax(0,1fr); } }
   </style>
-  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 {% include "_nav.html" %}
@@ -121,5 +111,6 @@ stored, rejected = StoreStage(path).process(cleaned)</pre>
   </section>
 {% endif %}
 </main>
+<script>document.querySelectorAll("main table").forEach((t) => { if (t.tBodies[0]) paginate(t); });</script>
 </body>
 </html>

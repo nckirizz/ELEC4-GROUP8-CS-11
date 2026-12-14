@@ -1,47 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="auto">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Architecture - EcoTrack</title>
-  <style>
-    :root { --bg:#f6f7f4; --card:#fff; --ink:#1d2a22; --muted:#5d6b62; --line:#dde3dc;
-            --live:#2f8f4e; --sim:#b7791f; --plan:#5a6fb0; --off:#7a7f7c; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#151a17; --card:#1e2521; --ink:#e8efe9; --muted:#9db0a3; --line:#2d3731;
-              --live:#58c47a; --sim:#e0b04f; --plan:#8fa3e6; --off:#98a09b; } }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-    main { max-width:960px; margin:0 auto; padding:20px 16px 48px; }
-    h1 { font-size:1.4rem; margin:0 0 4px; } h2 { font-size:1.05rem; margin:0 0 10px; }
-    .sub { color:var(--muted); margin:0 0 16px; }
-    .top { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.9rem; margin-bottom:8px; }
-    .top a { color:var(--live); text-decoration:none; font-weight:600; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    .legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.85rem; }
-    .tag { display:inline-block; font-size:.72rem; font-weight:700; padding:1px 7px; border-radius:99px;
-           border:1.5px solid currentColor; vertical-align:middle; white-space:nowrap; }
-    .tag.live { color:var(--live); } .tag.sim { color:var(--sim); border-style:dashed; }
-    .tag.plan { color:var(--plan); border-style:dotted; } .tag.off { color:var(--off); border-style:double; border-width:3px; }
-    .layer { border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--bg); }
-    .layer > b { display:block; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:8px; }
-    .boxes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:8px; }
-    .box { background:var(--card); border:1.5px solid var(--live); border-radius:8px; padding:9px; font-size:.86rem; }
-    .box.sim { border:1.5px dashed var(--sim); } .box.plan { border:1.5px dotted var(--plan); }
-    .box.off { border:3px double var(--off); }
-    .box b { display:block; margin-bottom:3px; } .box span.d { color:var(--muted); font-size:.8rem; display:block; margin-top:4px; }
-    .link { text-align:center; color:var(--muted); font-size:.8rem; padding:4px 0; }
-    .step .tag { margin-bottom:4px; }
-    .step.sim { border-style:dashed; border-color:var(--sim); }
-    .link::before { content:"\2193  "; font-size:1rem; }
-    .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; }
-    .step { flex:1 1 130px; border:1px solid var(--line); border-radius:8px; padding:8px; background:var(--bg); font-size:.85rem; }
-    .step b { display:block; } .arrow { align-self:center; color:var(--muted); }
-    ol.steps { margin:0; padding-left:20px; font-size:.9rem; } ol.steps li { margin-bottom:6px; }
-    ul.nb { margin:0; padding-left:20px; font-size:.9rem; } ul.nb li { margin-bottom:6px; }
-    .hint { color:var(--muted); font-size:.85rem; }
-    @media (max-width:560px) { .arrow { display:none; } }
-  </style>
   <style>
 /* Shared look for every page: green theme (Lingayen's green tricycles), top navbar, cards, tables. */
 :root {
@@ -49,13 +11,6 @@
   --good:#16994a; --good-ink:#ffffff; --good-soft:#dcf5e4; --bad:#d6452f; --bad-soft:#fde8e4;
   --warn:#a86a00; --warn-soft:#fff1c9; --nav:#16a34a; --nav-ink:#ffffff; --nav-muted:#d9f7e2;
   --radius:14px;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] {
-    --bg:#0f1712; --card:#17221b; --ink:#e8f1ea; --muted:#9db5a5; --line:#27382d;
-    --good:#4cc277; --good-ink:#08210f; --good-soft:#18331f; --bad:#ec8173; --bad-soft:#3a1e1a;
-    --warn:#e5b44f; --warn-soft:#352a10; --nav:#0a110d; --nav-ink:#e8f1ea; --nav-muted:#8fa99a;
-  }
 }
 * { box-sizing:border-box; }
 body { margin:0; background:linear-gradient(#d9f5e2 0, var(--bg) 340px) no-repeat, var(--bg); color:var(--ink); font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; line-height:1.45; }
@@ -185,9 +140,54 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
 .csv-btn { float:right; margin:0 !important; width:auto !important; font-size:.85rem; }
 @media (max-width:600px) { .csv-btn { float:none; display:block; margin-top:8px !important; } }
 
+/* ---- pages of 10 rows (paginate in app.js) ---- */
+@media screen { tr.pg-off { display:none; } }
+.pager { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0 2px; font-size:.88rem; }
+.pager .pg-info { color:var(--muted); margin-right:auto; }
+.pager button.small { width:auto; margin:0; min-width:36px; padding:5px 10px; background:var(--card); color:var(--good); border:1.5px solid var(--line); }
+.pager button.small:hover:not(:disabled) { border-color:var(--good); background:var(--good-soft); }
+.pager button.pg-num.on { background:var(--good); color:var(--good-ink); border-color:var(--good); }
+.pager button:disabled { opacity:.45; cursor:default; }
+.pager .pg-gap { color:var(--muted); padding:0 2px; }
+
+/* ---- import window ---- */
+.import-dlg { width:min(560px,94vw); }
+.import-dlg .sub { font-size:.9rem; }
+.import-dlg input[type=file] { padding:8px; }
+.import-dlg .row button, .import-dlg .row button:not(.small) { width:auto; margin:0; }
+.btn-pair { float:right; display:flex; gap:6px; }
+.btn-pair .csv-btn { float:none; }
+
 </style>
+  <style>
+    :root { --live:var(--good); --sim:#a86a00; --plan:#2f7fc1; --off:#7a7f7c; }
+    .legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.85rem; }
+    .tag { display:inline-block; font-size:.72rem; font-weight:700; padding:1px 7px; border-radius:99px;
+           border:1.5px solid currentColor; vertical-align:middle; white-space:nowrap; }
+    .tag.live { color:var(--live); } .tag.sim { color:var(--sim); border-style:dashed; }
+    .tag.plan { color:var(--plan); border-style:dotted; } .tag.off { color:var(--off); border-style:double; border-width:3px; }
+    .layer { border:1px solid var(--line); border-radius:12px; padding:10px; background:var(--bg); }
+    .layer > b { display:block; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:8px; }
+    .boxes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:8px; }
+    .box { background:var(--card); border:1.5px solid var(--live); border-radius:10px; padding:9px; font-size:.86rem; }
+    .box.sim { border:1.5px dashed var(--sim); } .box.plan { border:1.5px dotted var(--plan); }
+    .box.off { border:3px double var(--off); }
+    .box b { display:block; margin-bottom:3px; } .box span.d { color:var(--muted); font-size:.8rem; display:block; margin-top:4px; }
+    .link { text-align:center; color:var(--muted); font-size:.8rem; padding:4px 0; }
+    .step .tag { margin-bottom:4px; }
+    .step.sim { border-style:dashed; border-color:var(--sim); }
+    .link::before { content:"\2193  "; font-size:1rem; }
+    .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; }
+    .step { flex:1 1 130px; border:1px solid var(--line); border-radius:8px; padding:8px; background:var(--bg); font-size:.85rem; }
+    .step b { display:block; } .arrow { align-self:center; color:var(--muted); }
+    ol.steps { margin:0; padding-left:20px; font-size:.9rem; } ol.steps li { margin-bottom:6px; }
+    ul.nb { margin:0; padding-left:20px; font-size:.9rem; } ul.nb li { margin-bottom:6px; }
+    .hint { color:var(--muted); font-size:.85rem; }
+    @media (max-width:560px) { .arrow { display:none; } }
+  </style>
 </head>
 <body>
+
 
 
 
@@ -231,8 +231,8 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
     <div class="link">HTML, CSS and JavaScript files</div>
     <div class="layer"><b>3. Frontend</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, collections, violations, routes with a map, report, contacts, barangays, pipeline, accounts. The menu changes with the role.<span class="d">Flask templates + app.css, light theme</span></div>
-        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, table sorting, inline SVG charts, weather fallback, Leaflet route map.<span class="d">Plain JavaScript, fetch()</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, collections, violations, routes with a map, report, contacts, barangays, pipeline, accounts, text messages, system tests. The menu changes with the role.<span class="d">Flask templates + app.css, one green and white theme</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, table sorting, pages of 10 rows, Excel import window, inline SVG charts, weather fallback, Leaflet route map.<span class="d">Plain JavaScript, fetch()</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Pipeline diagram</b>Mermaid, served from the app itself (no internet needed).<span class="d">static/vendor/mermaid.min.js</span></div>
       </div>
     </div>
@@ -243,12 +243,14 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
         <div class="box"><span class="tag live">LIVE</span><b>Login and roles</b>Hashed passwords, session cookie, 401 and 403 answers.<span class="d">auth.py</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Data pipeline</b>Acquire, Validate, Clean, Store, Process: one class per stage.<span class="d">pipeline/ package</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Weather service</b>Calls Open-Meteo, 5 second timeout, 30-minute cache, friendly message on failure.<span class="d">services/weather.py</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>SMS service</b>Route reminders, late-route texts and the officer's own messages. Every text is saved in the SMS log.<span class="d">services/sms.py</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Excel export and import</b>Formatted .xlsx downloads; Import reads an .xlsx or .csv back and checks every row (collections go through the pipeline).<span class="d">services/excel.py, services/importer.py</span></div>
       </div>
     </div>
     <div class="link">parameterized SQL (sqlite3)</div>
     <div class="layer"><b>5. Data</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Users, barangays, puroks, routes, collections, violations, pipeline runs and rejects.<span class="d">waste.db, built from schema.sql</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Users, barangays, puroks, routes, collections, violations, pipeline runs and rejects, SMS log.<span class="d">waste.db, built from schema.sql</span></div>
         <div class="box sim"><span class="tag sim">SIMULATED</span><b>Sample data</b>60 accounts, 32 puroks, 32 routes, 1,113 collections (October and November) and 90 violations. All figures are made up.<span class="d">python -m scripts.seed</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>CSV files</b>Sample input for the pipeline, including rows with deliberate mistakes.<span class="d">data/raw/</span></div>
       </div>
@@ -258,7 +260,7 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
       <div class="boxes">
         <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo</b>7-day forecast for Lingayen on the collector's home page. Rainy days are flagged. Free, no key.<span class="d">api.open-meteo.com</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>OpenStreetMap and OSRM</b>Map tiles for the route map (officers draw each route on it) and the road path of the sample line for routes not drawn yet. Free, no key.<span class="d">tile.openstreetmap.org, router.project-osrm.org</span></div>
-        <div class="box plan"><span class="tag plan">PLANNED</span><b>SMS to collectors</b>Route reminders. Not part of this case study.<span class="d">No provider chosen</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>SMS gateway</b>TextBee (free: an Android phone's SIM sends the texts) or Semaphore (Philippine gateway). Without a key the system runs in test mode: texts are saved in the log, not sent.<span class="d">api.textbee.dev, api.semaphore.co</span></div>
       </div>
     </div>
   </section>
@@ -267,7 +269,7 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
     <h2>Build and deploy pipeline</h2>
     <div class="flow">
       <div class="step"><span class="tag live">LIVE</span><b>1. Code</b>Each member commits on a feature branch from their own account.</div><div class="arrow">&rarr;</div>
-      <div class="step"><span class="tag live">LIVE</span><b>2. Test</b><code>python -m unittest discover -s tests -v</code> on the laptop.</div><div class="arrow">&rarr;</div>
+      <div class="step"><span class="tag live">LIVE</span><b>2. Test</b><code>python -m unittest discover -s tests -v</code> on the laptop; results on the System tests page.</div><div class="arrow">&rarr;</div>
       <div class="step"><span class="tag live">LIVE</span><b>3. Pull request</b>Reviewed and merged into main on GitHub.</div><div class="arrow">&rarr;</div>
       <div class="step"><span class="tag live">LIVE</span><b>4. Render build</b><code>pip install -r requirements.txt</code></div><div class="arrow">&rarr;</div>
       <div class="step"><span class="tag live">LIVE</span><b>5. Start</b><code>gunicorn app:app</code> serves the Flask app.</div><div class="arrow">&rarr;</div>
@@ -279,7 +281,7 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
   <section class="card" aria-label="Processing pipeline">
     <h2>Processing pipeline</h2>
     <div class="flow">
-      <div class="step"><b>Acquire</b>CSV or form</div><div class="arrow">&rarr;</div>
+      <div class="step"><b>Acquire</b>CSV, Excel import or form</div><div class="arrow">&rarr;</div>
       <div class="step"><b>Validate</b>reject bad rows</div><div class="arrow">&rarr;</div>
       <div class="step"><b>Clean</b>trim, dedupe</div><div class="arrow">&rarr;</div>
       <div class="step"><b>Store</b>SQLite</div><div class="arrow">&rarr;</div>
@@ -312,7 +314,7 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
     <ul class="nb">
       <li>A permanent database on the live site. It is rebuilt on every restart because of the free hosting plan.</li>
       <li>Self-signup. Accounts are created by an officer on the Accounts page.</li>
-      <li>SMS or email alerts and a mobile app (SMS is shown above as <span class="tag plan">PLANNED</span>).</li>
+      <li>Email alerts and a mobile app. (SMS is built: see Manage &rarr; Text messages.)</li>
       <li>Automatic tests on every pull request (<span class="tag plan">PLANNED</span>).</li>
       <li>Real barangay data. All figures are made-up samples; only the barangay names are real.</li>
     </ul>

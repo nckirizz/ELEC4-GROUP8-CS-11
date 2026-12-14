@@ -74,3 +74,17 @@ Each barangay has puroks. Collections, violations and routes point at a purok.
 | GET | /api/contacts | any | `[{"name","role","phone"}]`, officers first; no usernames |
 | POST / PUT | /api/users[/id] | officer | optional `phone`, a Philippine mobile number (`0917 123 4567`); 400 if it is not one |
 | POST / PUT | /api/routes[/id] | officer | optional `time` as `HH:MM` (24-hour, default `06:00`); 400 otherwise. Route rows also return `time` and `collector_phone` |
+
+## Import, SMS and system tests
+
+| Method | Path | Role | Body | Success | Errors |
+|---|---|---|---|---|---|
+| POST | /api/collections/import | officer | multipart `file` (.xlsx or .csv; columns Date, Barangay, Purok, Waste type, Weight) | 200 `{"rows","saved","already_saved","rejected":[{"row","stage","reason"}],"rejected_total","run_id"}`; the import is logged as a pipeline run | 400 wrong type, unreadable, no header, too many rows; 401; 403; 413 over 1 MB |
+| POST | /api/violations/import | officer | multipart `file` (columns Date, Barangay, Purok, Violation, optional Notes and Status) | 200 same shape (no `run_id`) | 400, 401, 403, 413 |
+| GET | /api/sms | officer, enro | - | 200 `{"status":{"provider","live","label","max_length"},"messages":[...]}` | 401, 403 |
+| POST | /api/sms | officer | `{"user_ids":[1,2],"message":"..."}` (1 to 60 people, 1 to 320 characters) | 200 `{"sent","test","failed","mode","messages"}` (a failed text is logged, never a 500) | 400, 401, 403 |
+| POST | /api/sms/reminders | officer | - | 200 same, plus `skipped` and `day` | 401, 403 |
+| POST | /api/sms/late | officer | - | 200 same, plus `skipped` | 401, 403 |
+| GET | /api/routes/late | officer, enro | - | each late route also has `collector_id` and `texted` (true once it was texted today) | 401, 403 |
+| GET | /api/tests | officer, enro | - | 200 `{"saved":{"ran","passed","failed","errors","result","tests":[...]},"live":{...},"command"}` | 401, 403 |
+| POST | /api/tests/run | officer | - | 202 the run started (poll GET /api/tests) | 401, 403, 409 already running |

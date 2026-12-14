@@ -5,13 +5,6 @@
   --warn:#a86a00; --warn-soft:#fff1c9; --nav:#16a34a; --nav-ink:#ffffff; --nav-muted:#d9f7e2;
   --radius:14px;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] {
-    --bg:#0f1712; --card:#17221b; --ink:#e8f1ea; --muted:#9db5a5; --line:#27382d;
-    --good:#4cc277; --good-ink:#08210f; --good-soft:#18331f; --bad:#ec8173; --bad-soft:#3a1e1a;
-    --warn:#e5b44f; --warn-soft:#352a10; --nav:#0a110d; --nav-ink:#e8f1ea; --nav-muted:#8fa99a;
-  }
-}
 * { box-sizing:border-box; }
 body { margin:0; background:linear-gradient(#d9f5e2 0, var(--bg) 340px) no-repeat, var(--bg); color:var(--ink); font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; line-height:1.45; }
 main { max-width:1120px; margin:0 auto; padding:24px 16px 56px; }
@@ -139,3 +132,21 @@ dialog .row { display:flex; gap:8px; margin-top:12px; } dialog .row button { mar
 
 .csv-btn { float:right; margin:0 !important; width:auto !important; font-size:.85rem; }
 @media (max-width:600px) { .csv-btn { float:none; display:block; margin-top:8px !important; } }
+
+/* ---- pages of 10 rows (paginate in app.js) ---- */
+@media screen { tr.pg-off { display:none; } }
+.pager { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0 2px; font-size:.88rem; }
+.pager .pg-info { color:var(--muted); margin-right:auto; }
+.pager button.small { width:auto; margin:0; min-width:36px; padding:5px 10px; background:var(--card); color:var(--good); border:1.5px solid var(--line); }
+.pager button.small:hover:not(:disabled) { border-color:var(--good); background:var(--good-soft); }
+.pager button.pg-num.on { background:var(--good); color:var(--good-ink); border-color:var(--good); }
+.pager button:disabled { opacity:.45; cursor:default; }
+.pager .pg-gap { color:var(--muted); padding:0 2px; }
+
+/* ---- import window ---- */
+.import-dlg { width:min(560px,94vw); }
+.import-dlg .sub { font-size:.9rem; }
+.import-dlg input[type=file] { padding:8px; }
+.import-dlg .row button, .import-dlg .row button:not(.small) { width:auto; margin:0; }
+.btn-pair { float:right; display:flex; gap:6px; }
+.btn-pair .csv-btn { float:none; }

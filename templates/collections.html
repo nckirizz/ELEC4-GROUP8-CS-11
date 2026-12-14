@@ -38,7 +38,7 @@
 
   <section class="card">
     <h2>{{ "My collections" if session.get("role") == "collector" else "All collections" }} <span class="sub" id="count"></span>
-      <button type="button" class="small csv-btn" id="xlsx">&#11015; Download Excel</button></h2>
+      <span class="btn-pair no-print">{% if session.get("role") == "officer" %}<button type="button" class="small csv-btn" id="import">&#11014; Import</button>{% endif %}<button type="button" class="small csv-btn" id="xlsx">&#11015; Download Excel</button></span></h2>
     <div class="toolbar">
       <div><label for="f-barangay">Barangay</label><select id="f-barangay"></select></div>
       <div><label for="f-purok">Purok</label><select id="f-purok"><option value="">All puroks</option></select></div>
@@ -131,6 +131,7 @@ $("ec-save").onclick = async () => {
 };
 
 // Download exactly what the filters show, as a formatted Excel file made on the server.
+setupImport("import", "/api/collections/import", "Date, Barangay, Purok, Waste type, Weight (kg)", () => load());
 $("xlsx").addEventListener("click", () => {
   const q = new URLSearchParams();
   [["barangay", "f-barangay"], ["purok", "f-purok"], ["waste_type", "f-type"], ["month", "f-month"]].forEach(([k, id]) => { if ($(id).value) q.set(k, $(id).value); });

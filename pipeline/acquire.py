@@ -11,9 +11,10 @@ MAX_ROWS = 2000
 class AcquireStage(PipelineStage):
     name = "acquire"
 
-    def __init__(self, path=None, stream=None, max_rows=MAX_ROWS):
+    def __init__(self, path=None, stream=None, max_rows=MAX_ROWS, rows=None):
         self.path = path
         self.stream = stream          # an open text stream (used by uploads)
+        self.rows = rows              # rows already read from an Excel/CSV import
         self.max_rows = max_rows
 
     def _read(self, handle):
@@ -39,6 +40,15 @@ class AcquireStage(PipelineStage):
             raise DataSourceError(f"not a readable CSV file: {exc}") from exc
 
     def process(self, records):
+        if self.rows is not None:
+            if not self.rows:
+                raise DataSourceError("the file is empty")
+            if len(self.rows) > self.max_rows:
+                raise DataSourceError(f"too many rows (maximum {self.max_rows})")
+            missing = sorted(REQUIRED_COLUMNS - set(self.rows[0]))
+            if missing:
+                raise DataSourceError("missing column(s): " + ", ".join(missing))
+            return [dict(row) for row in self.rows], []
         if self.stream is not None:
             return self._read(self.stream), []
         try:
