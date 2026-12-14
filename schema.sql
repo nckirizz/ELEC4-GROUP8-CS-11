@@ -89,18 +89,18 @@ CREATE TABLE IF NOT EXISTS route_done (
     UNIQUE (route_id, done_on)
 );
 
--- Every text message EcoTrack sends (or would send, in test mode). Names are kept as text so
--- the log stays readable after an account is deleted.
-CREATE TABLE IF NOT EXISTS sms_log (
+-- Messages inside EcoTrack (the chat icon next to the name). One row per person who gets it, so a
+-- message to all collectors shows up in each collector's own chat with the officer. read_at stays
+-- empty until the person opens that chat. kind: 'chat' (typed), 'reminder' (today's routes),
+-- 'late' (route not done; route_id says which, so each late route is messaged once a day).
+CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sent_at TEXT NOT NULL,
-    to_name TEXT NOT NULL DEFAULT '',
-    phone TEXT NOT NULL DEFAULT '',
-    message TEXT NOT NULL,
-    kind TEXT NOT NULL DEFAULT 'manual' CHECK (kind IN ('manual', 'reminder', 'late')),
+    sender_id INTEGER NOT NULL REFERENCES users(id),
+    recipient_id INTEGER NOT NULL REFERENCES users(id),
+    body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 1000),
+    kind TEXT NOT NULL DEFAULT 'chat' CHECK (kind IN ('chat', 'reminder', 'late')),
     route_id INTEGER,
-    provider TEXT NOT NULL DEFAULT 'test',
-    status TEXT NOT NULL CHECK (status IN ('sent', 'test', 'failed')),
-    detail TEXT NOT NULL DEFAULT '',
-    sent_by TEXT NOT NULL DEFAULT ''
+    sent_at TEXT NOT NULL,
+    read_at TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_messages_inbox ON messages (recipient_id, read_at);

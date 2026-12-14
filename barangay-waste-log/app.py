@@ -97,9 +97,9 @@ def create_app(db_path=None, seed=None):
     def contacts_page():
         return _page("contacts.html")
 
-    @app.get("/sms")
-    def sms_page():
-        return _page("sms.html", ("officer", "enro"))
+    @app.get("/messages")
+    def messages_page():
+        return _page("messages.html")
 
     @app.get("/tests")
     def tests_page():

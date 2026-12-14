@@ -69,8 +69,8 @@
     <div class="link">HTML, CSS and JavaScript files</div>
     <div class="layer"><b>3. Frontend</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, collections, violations, routes with a map, report, contacts, barangays, pipeline, accounts, text messages, system tests. The menu changes with the role.<span class="d">Flask templates + app.css, one green and white theme</span></div>
-        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, table sorting, pages of 10 rows, Excel import window, inline SVG charts, weather fallback, Leaflet route map.<span class="d">Plain JavaScript, fetch()</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Pages for each role</b>Login, dashboard, collections, violations, routes with a map, report, contacts, barangays, pipeline, accounts, messages, system tests. The menu changes with the role.<span class="d">Flask templates + app.css, one green and white theme</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Browser scripts</b>Forms, edit and delete windows, table sorting, pages of 10 rows, Excel import window, Messenger-style chat with an unread count, inline SVG charts, weather fallback, Leaflet route map.<span class="d">Plain JavaScript, fetch()</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Pipeline diagram</b>Mermaid, served from the app itself (no internet needed).<span class="d">static/vendor/mermaid.min.js</span></div>
       </div>
     </div>
@@ -81,14 +81,14 @@
         <div class="box"><span class="tag live">LIVE</span><b>Login and roles</b>Hashed passwords, session cookie, 401 and 403 answers.<span class="d">auth.py</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Data pipeline</b>Acquire, Validate, Clean, Store, Process: one class per stage.<span class="d">pipeline/ package</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Weather service</b>Calls Open-Meteo, 5 second timeout, 30-minute cache, friendly message on failure.<span class="d">services/weather.py</span></div>
-        <div class="box"><span class="tag live">LIVE</span><b>SMS service</b>Route reminders, late-route texts and the officer's own messages. Every text is saved in the SMS log.<span class="d">services/sms.py</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>Messages</b>Chat inside EcoTrack (the icon next to the name): officers and collectors message each other, route reminders and late-route messages. No SMS and no app: collectors read them in the phone's browser.<span class="d">/api/messages, messages table</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>Excel export and import</b>Formatted .xlsx downloads; Import reads an .xlsx or .csv back and checks every row (collections go through the pipeline).<span class="d">services/excel.py, services/importer.py</span></div>
       </div>
     </div>
     <div class="link">parameterized SQL (sqlite3)</div>
     <div class="layer"><b>5. Data</b>
       <div class="boxes">
-        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Users, barangays, puroks, routes, collections, violations, pipeline runs and rejects, SMS log.<span class="d">waste.db, built from schema.sql</span></div>
+        <div class="box"><span class="tag live">LIVE</span><b>SQLite database</b>Users, barangays, puroks, routes, collections, violations, pipeline runs and rejects, messages.<span class="d">waste.db, built from schema.sql</span></div>
         <div class="box sim"><span class="tag sim">SIMULATED</span><b>Sample data</b>60 accounts; all 32 barangays with 125 puroks, 125 routes, 4,341 collections (October and November) and 300 violations. Barangay names, centres and populations are real (PhilAtlas); the rest is made up.<span class="d">python -m scripts.seed</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>CSV files</b>Sample input for the pipeline, including rows with deliberate mistakes.<span class="d">data/raw/</span></div>
       </div>
@@ -98,7 +98,7 @@
       <div class="boxes">
         <div class="box"><span class="tag live">LIVE</span><b>Open-Meteo</b>7-day forecast for Lingayen on the collector's home page. Rainy days are flagged. Free, no key.<span class="d">api.open-meteo.com</span></div>
         <div class="box"><span class="tag live">LIVE</span><b>OpenStreetMap and OSRM</b>Map tiles for the route map (officers draw each route on it) and the road path of the sample line for routes not drawn yet. Free, no key.<span class="d">tile.openstreetmap.org, router.project-osrm.org</span></div>
-        <div class="box"><span class="tag live">LIVE</span><b>SMS gateway</b>TextBee (free: an Android phone's SIM sends the texts) or Semaphore (Philippine gateway). Without a key the system runs in test mode: texts are saved in the log, not sent.<span class="d">api.textbee.dev, api.semaphore.co</span></div>
+        <div class="box plan"><span class="tag plan">NOT USED</span><b>SMS gateway</b>Real phone texts need a paid service (for example Semaphore). EcoTrack uses its own Messages instead, which are free.<span class="d">-</span></div>
       </div>
     </div>
   </section>
@@ -152,7 +152,7 @@
     <ul class="nb">
       <li>A permanent database on the live site. It is rebuilt on every restart because of the free hosting plan.</li>
       <li>Self-signup. Accounts are created by an officer on the Accounts page.</li>
-      <li>Email alerts and a mobile app. (SMS is built: see Manage &rarr; Text messages.)</li>
+      <li>Real SMS texts, email alerts and a mobile app (collectors get EcoTrack messages in the phone's browser instead).</li>
       <li>Automatic tests on every pull request (<span class="tag plan">PLANNED</span>).</li>
       <li>Real barangay data. All figures are made-up samples; only the barangay names are real.</li>
     </ul>

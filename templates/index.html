@@ -32,10 +32,13 @@
     .late-card { border-left:5px solid var(--good); }
     .late-card.has-late { border-left-color:var(--bad); background:#fff7f6; }
     .ok-line { margin:0; color:var(--good); font-weight:600; }
+    .new-msgs { background:var(--good-soft); border:1px solid var(--good); border-radius:var(--radius); padding:12px 16px; margin:0 0 14px; font-size:.95rem; }
+    .new-msgs a { font-weight:700; margin-left:6px; }
+    .q-count { background:#e8382f; color:#fff; border-radius:10px; font-size:.75rem; padding:1px 7px; margin-left:6px; }
     .late-line { margin:0 0 8px; color:var(--bad); font-weight:700; }
-    .sms-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 10px; }
-    .sms-btn { background:var(--good) !important; color:#fff !important; border-color:var(--good) !important; font-weight:700; }
-    .sms-btn:disabled { opacity:.5; }
+    .late-msg-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 10px; }
+    .late-msg-btn { background:var(--good) !important; color:#fff !important; border-color:var(--good) !important; font-weight:700; }
+    .late-msg-btn:disabled { opacity:.5; }
     .role-collector .quick.only-collector { display:grid; }
     .role-officer .kpis.only-staff, .role-enro .kpis.only-staff { display:grid; }
   </style>
@@ -50,12 +53,13 @@
         <span class="only-collector">Your day at a glance
           <span class="qtip" data-tip="Check the weather, see today's route, then log what you collected and report segregation problems."></span></span>
         <span class="only-officer">Lingayen compliance overview
-          <span class="qtip" data-tip="Solid Waste Collection Log and Segregation Compliance Report for Lingayen: barangay, then purok. Only barangays with puroks have collection data so far."></span></span>
+          <span class="qtip" data-tip="Solid Waste Collection Log and Segregation Compliance Report for Lingayen: all 32 barangays, then each purok."></span></span>
         <span class="only-enro">Compliance overview (read-only)
           <span class="qtip" data-tip="Read-only view for the municipal ENRO: compliance by barangay and purok. Open the Report page for the monthly report."></span></span>
       </p>
     </div>
   </div>
+  <div class="new-msgs" id="new-msgs" hidden></div>
 
   <!-- Collector: weather on top, then today's route, then shortcuts. -->
   <section class="card only-collector wx-card-top" id="weather-card">
@@ -73,6 +77,7 @@
   </section>
 
   <div class="quick only-collector">
+    <a href="/messages"><span>&#128172;</span>Messages<b class="q-count" id="q-unread" hidden></b></a>
     <a href="/collections#add"><span>&#128230;</span>Add a collection</a>
     <a href="/violations#add"><span>&#9888;&#65039;</span>Log a violation</a>
     <a href="/routes"><span><img src="/static/garbage-truck.svg" alt="" style="height:1.6rem;vertical-align:middle"></span>My routes and map</a>
@@ -252,30 +257,36 @@ async function loadLate() {
     return;
   }
   const phone = (r) => r.collector_phone ? `<a class="call" href="tel:${esc(r.collector_phone.replace(/\s/g, ""))}">${esc(r.collector_phone)}</a>` : "-";
-  const waiting = d.late.filter((r) => r.collector && !r.texted).length;
+  const waiting = d.late.filter((r) => r.collector && !r.messaged).length;
   $("late-body").innerHTML = `<p class="late-line">&#9888;&#65039; ${d.late.length} of ${d.scheduled_today} routes today are late and not marked done.</p>
-    ${ROLE === "officer" ? `<div class="sms-bar"><button type="button" class="small sms-btn" id="sms-late" ${waiting ? "" : "disabled"}>&#9993; Text late collectors (${waiting})</button>
-      <span class="sub" id="sms-late-msg">${waiting ? "Each late route is texted once a day." : "Every late collector was already texted today."}</span></div>` : ""}
-    <div class="scroll"><table id="t-late"><thead><tr><th>Start</th><th>Area</th><th>Route</th><th>Collector</th><th>Phone</th><th>Late by</th><th>Texted</th></tr></thead><tbody>
+    ${ROLE === "officer" ? `<div class="late-msg-bar"><button type="button" class="small late-msg-btn" id="msg-late" ${waiting ? "" : "disabled"}>&#128172; Message late collectors (${waiting})</button>
+      <span class="sub" id="late-msg-note">${waiting ? "They see it in EcoTrack (chat icon at the top). Each late route gets one message a day." : "Every late collector already got a message today."}</span></div>` : ""}
+    <div class="scroll"><table id="t-late"><thead><tr><th>Start</th><th>Area</th><th>Route</th><th>Collector</th><th>Phone</th><th>Late by</th><th>Messaged</th></tr></thead><tbody>
     ${d.late.map((r) => `<tr><td>${esc(r.time)}</td><td>${esc(r.barangay)}, ${esc(r.purok)}</td><td>${esc(r.name)}</td>
       <td>${esc(r.collector || "unassigned")}</td><td>${phone(r)}</td>
       <td><span class="pill bad">${r.minutes_late >= 60 ? Math.floor(r.minutes_late / 60) + " h " : ""}${r.minutes_late % 60} min</span></td>
-      <td>${r.texted ? '<span class="pill ok">Texted</span>' : '<span class="sub">not yet</span>'}</td></tr>`).join("")}
+      <td>${r.messaged ? '<span class="pill ok">Messaged</span>' : r.collector_id && ROLE === "officer" ? `<a class="small-link" href="/messages?to=${r.collector_id}">&#128172; Message</a>` : '<span class="sub">not yet</span>'}</td></tr>`).join("")}
     </tbody></table></div>`;
   paginate($("t-late"));
-  if ($("sms-late")) $("sms-late").addEventListener("click", async () => {
-    $("sms-late").disabled = true;
-    const r = await sendJSON("/api/sms/late", {});
-    const msg = $("sms-late-msg");
-    if (!r.ok) { $("sms-late").disabled = false; msg.textContent = r.data.error || "Could not send."; return; }
-    const sent = r.data.sent + r.data.test;
-    msg.textContent = `${sent} text(s) ${r.data.mode === "test" ? "saved in test mode (not sent)" : "sent"}` + (r.data.failed ? `, ${r.data.failed} failed` : "") + ". See Manage \u2192 Text messages.";
+  if ($("msg-late")) $("msg-late").addEventListener("click", async () => {
+    $("msg-late").disabled = true;
+    const r = await sendJSON("/api/messages/late", {});
+    const msg = $("late-msg-note");
+    if (!r.ok) { $("msg-late").disabled = false; msg.textContent = r.data.error || "Could not send."; return; }
+    msg.textContent = `${r.data.sent} message(s) sent. Replies come to your chat icon at the top.`;
     setTimeout(loadLate, 2500);
   });
 }
 
 async function init() {
   if (ROLE === "collector") {
+    // New messages from the barangay office: a green note at the top and a number on Messages.
+    getJSON("/api/messages/unread").then((d) => {
+      if (!d.unread) return;
+      $("q-unread").textContent = d.unread; $("q-unread").hidden = false;
+      $("new-msgs").innerHTML = `&#128172; You have <b>${d.unread}</b> new message${d.unread > 1 ? "s" : ""} from the barangay office. <a href="/messages">Open messages</a>`;
+      $("new-msgs").hidden = false;
+    });
     await loadMyRoute();
     loadWeather("");
   } else {

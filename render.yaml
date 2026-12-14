@@ -10,7 +10,3 @@ services:
         value: 3.12.7
       - key: SECRET_KEY
         generateValue: true
-      - key: SMS_PROVIDER          # textbee for real texts, empty for test mode
-        sync: false
-      - key: TEXTBEE_API_KEY       # set the value in the Render dashboard, never in the repo
-        sync: false

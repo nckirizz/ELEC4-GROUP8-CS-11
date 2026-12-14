@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messages - {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+  <style>
+    main { max-width:1100px; }
+    .chat-app { display:grid; grid-template-columns:330px 1fr; height:calc(100vh - 190px); min-height:480px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; box-shadow:0 2px 10px rgba(22,153,74,.08); }
+    .side { border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+    .side-head { padding:14px 14px 10px; border-bottom:1px solid var(--line); }
+    .side-head h2 { margin:0 0 10px; display:flex; align-items:center; justify-content:space-between; }
+    .chat-app .side-head h2 button:not(.small) { width:auto; margin:0; padding:7px 14px; font-size:.85rem; border-radius:18px; }
+    .side-head input { margin:0; }
+    .quick { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+    .quick button.small { width:auto; margin:0; font-size:.78rem; padding:5px 9px; }
+    .quick-msg { font-size:.8rem; color:var(--muted); margin-top:6px; min-height:1em; }
+    .threads { overflow-y:auto; flex:1; }
+    .chat-app .threads button.thread { display:flex; gap:10px; align-items:center; padding:10px 14px; cursor:pointer; border:none; border-bottom:1px solid var(--line); background:none; width:100%; text-align:left; color:var(--ink); font:inherit; font-weight:400; border-radius:0; margin:0; box-shadow:none; }
+    .chat-app .threads button.thread:hover { background:var(--good-soft); }
+    .chat-app .threads button.thread.on { background:var(--good-soft); box-shadow:inset 4px 0 0 var(--good); }
+    .thread .t-main { flex:1; min-width:0; }
+    .thread .t-top { display:flex; justify-content:space-between; gap:6px; }
+    .thread .t-name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    .thread .t-name .role-tag { display:block; font-weight:400; }
+    .thread .t-time { font-size:.75rem; color:var(--muted); flex:0 0 auto; }
+    .thread .t-last { font-size:.85rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .thread.unread .t-name, .thread.unread .t-last { color:var(--ink); font-weight:700; }
+    .t-count { background:var(--good); color:#fff; border-radius:10px; min-width:20px; height:20px; font-size:.72rem; font-weight:800; line-height:20px; text-align:center; padding:0 5px; }
+    .avatar { width:42px; height:42px; border-radius:50%; flex:0 0 42px; display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; font-size:.95rem; }
+    .avatar.officer { background:#16994a; } .avatar.collector { background:#2f7fc1; } .avatar.enro { background:#a86a00; }
+    .role-tag { font-size:.7rem; color:var(--muted); font-weight:400; }
+    .empty-list { padding:24px 16px; color:var(--muted); text-align:center; font-size:.9rem; }
+
+    .chat { display:flex; flex-direction:column; min-width:0; min-height:0; }
+    .chat-head { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); }
+    .chat-head .who { flex:1; min-width:0; }
+    .chat-head .who b { display:block; }
+    .chat-head .who span { font-size:.8rem; color:var(--muted); }
+    .chat-head a.call { font-size:.85rem; }
+    .back { display:none; width:auto !important; margin:0 !important; padding:4px 10px; font-size:1.1rem; background:none !important; color:var(--good) !important; border:none !important; }
+    .bubbles { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:4px; background:linear-gradient(180deg,#f6fbf7,#fff); }
+    .day-sep { align-self:center; font-size:.75rem; color:var(--muted); margin:10px 0 4px; }
+    .bubble { max-width:72%; padding:8px 12px; border-radius:18px; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.35; font-size:.95rem; }
+    .bubble.theirs { align-self:flex-start; background:#e9eeea; color:var(--ink); border-bottom-left-radius:6px; }
+    .bubble.mine { align-self:flex-end; background:var(--good); color:#fff; border-bottom-right-radius:6px; }
+    .bubble .kind { display:block; font-size:.7rem; font-weight:700; opacity:.85; margin-bottom:2px; text-transform:uppercase; letter-spacing:.03em; }
+    .meta { font-size:.7rem; color:var(--muted); margin:0 6px 6px; }
+    .meta.mine { align-self:flex-end; } .meta.theirs { align-self:flex-start; }
+    .composer { display:flex; gap:8px; align-items:flex-end; padding:10px 12px; border-top:1px solid var(--line); }
+    .composer textarea { flex:1 1 auto; width:auto; min-width:0; resize:none; min-height:42px; max-height:140px; margin:0; border-radius:20px; padding:10px 14px; }
+    .chat-app .composer button:not(.small) { width:auto; flex:0 0 auto; margin:0; border-radius:20px; padding:10px 20px; }
+    .composer-note { font-size:.75rem; color:var(--muted); padding:0 16px 8px; }
+    .no-chat { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--muted); text-align:center; padding:20px; }
+    .no-chat svg { color:var(--good); opacity:.6; margin-bottom:10px; }
+
+    dialog.new-msg { width:min(480px,94vw); }
+    dialog.new-msg .row { display:flex; gap:8px; margin-top:12px; }
+    dialog.new-msg .row button, dialog.new-msg .row button:not(.small) { width:auto; margin:0; }
+    dialog.new-msg label { display:block; font-size:.8rem; color:var(--muted); margin:10px 0 3px; }
+    dialog.new-msg textarea { min-height:90px; }
+
+    @media (max-width:760px) {
+      main { padding-left:8px; padding-right:8px; }
+      .chat-app { grid-template-columns:1fr; height:calc(100vh - 170px); }
+      .chat-app .chat { display:none; }
+      .chat-app.open .side { display:none; }
+      .chat-app.open .chat { display:flex; }
+      .back { display:inline-block; }
+      .bubble { max-width:85%; }
+    }
+  </style>
+</head>
+<body>
+{% include "_nav.html" %}
+<main>
+  <h1 style="margin-bottom:10px">Messages <span class="qtip" data-tip="Chat inside EcoTrack, like Messenger. No app and no load needed: collectors see the messages on their phone's browser, with a red number on the chat icon at the top. Officers can message anyone; collectors and ENRO staff message officers."></span></h1>
+  <div class="chat-app" id="app">
+    <aside class="side">
+      <div class="side-head">
+        <h2>Chats <button type="button" id="new-btn">&#9998; New message</button></h2>
+        <input type="search" id="find" placeholder="Search a name" aria-label="Search chats">
+        {% if session.get("role") == "officer" %}
+        <div class="quick">
+          <button type="button" class="small" id="q-reminders" title="Message every collector who has a route today his routes and times (once a day)">&#128197; Today's route reminders</button>
+          <button type="button" class="small" id="q-late" title="Message every collector whose route is 2 hours late and not marked done (once a day per route)">&#9888;&#65039; Message late collectors</button>
+        </div>
+        <div class="quick-msg" id="quick-msg" role="status"></div>
+        {% endif %}
+      </div>
+      <div class="threads" id="threads"><div class="empty-list">Loading...</div></div>
+    </aside>
+    <section class="chat" id="chat">
+      <div class="no-chat" id="no-chat">
+        <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
+        <b>Choose a chat</b>
+        <span>or tap <b>New message</b> to start one.</span>
+      </div>
+      <div class="chat-head" id="chat-head" hidden>
+        <button type="button" class="back" id="back" aria-label="Back to chats">&larr;</button>
+        <span class="avatar" id="c-avatar"></span>
+        <div class="who"><b id="c-name"></b><span id="c-role"></span></div>
+        <a class="call" id="c-call" hidden>&#128222; Call</a>
+      </div>
+      <div class="bubbles" id="bubbles" hidden></div>
+      <form class="composer" id="composer" hidden>
+        <textarea id="text" rows="1" maxlength="1000" placeholder="Write a message..." aria-label="Message"></textarea>
+        <button type="submit" id="send">Send</button>
+      </form>
+      <div class="composer-note" id="composer-note" hidden>Enter sends &middot; Shift+Enter makes a new line</div>
+    </section>
+  </div>
+</main>
+
+<dialog class="new-msg" id="new-dlg">
+  <h2>New message</h2>
+  <label for="to-group">To</label>
+  <select id="to-group">
+    <option value="one">One person</option>
+    {% if session.get("role") == "officer" %}
+    <option value="collectors">All collectors</option>
+    <option value="barangay">Collectors of one barangay</option>
+    <option value="officers">All barangay officers</option>
+    <option value="enro">All ENRO staff</option>
+    {% endif %}
+  </select>
+  <div id="one-wrap"><label for="to-one">Person</label><select id="to-one"></select></div>
+  <div id="brgy-wrap" hidden><label for="to-brgy">Barangay</label><select id="to-brgy"></select></div>
+  <p class="sub" id="to-count"></p>
+  <label for="new-text">Message</label>
+  <textarea id="new-text" maxlength="1000" placeholder="e.g. No collection tomorrow because of the typhoon. Stay safe."></textarea>
+  <div class="msg" id="new-msg" role="status"></div>
+  <div class="row"><button type="button" class="primary" id="new-send">Send</button><button type="button" class="small" id="new-close">Cancel</button></div>
+</dialog>
+
+<script>
+const ME = {{ session.get("user_id") | tojson }};
+const ROLE_LABEL = { officer: "Barangay officer", collector: "Garbage collector", enro: "Municipal ENRO" };
+const KIND_LABEL = { reminder: "Route reminder", late: "Late route" };
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let THREADS = [], PEOPLE = [], current = null, lastSeen = "";
+
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+function shortTime(stamp) {
+  // stamp "2026-12-14 08:05:31" (Lingayen time); today: 08:05, otherwise: Dec 13
+  const today = todayISO();
+  return stamp.slice(0, 10) === today ? stamp.slice(11, 16) : `${MONTHS[Number(stamp.slice(5, 7)) - 1]} ${Number(stamp.slice(8, 10))}`;
+}
+function dayLabel(stamp) {
+  const d = stamp.slice(0, 10);
+  if (d === todayISO()) return "Today";
+  return `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
+}
+
+async function loadThreads() {
+  THREADS = await getJSON("/api/messages");
+  drawThreads();
+}
+function drawThreads() {
+  const q = $("find").value.trim().toLowerCase();
+  const list = THREADS.filter((t) => !q || t.name.toLowerCase().includes(q));
+  $("threads").innerHTML = list.length ? list.map((t) => `
+    <button type="button" class="thread${t.unread ? " unread" : ""}${current && current.user_id === t.user_id ? " on" : ""}" data-id="${t.user_id}">
+      <span class="avatar ${esc(t.role)}">${esc(initials(t.name))}</span>
+      <span class="t-main">
+        <span class="t-top"><span class="t-name">${esc(t.name)} <span class="role-tag">${esc(ROLE_LABEL[t.role] || t.role)}</span></span><span class="t-time">${esc(shortTime(t.last_at))}</span></span>
+        <span class="t-top"><span class="t-last">${t.last_from_me ? "You: " : ""}${esc(t.last.split("\n")[0])}</span>${t.unread ? `<span class="t-count">${t.unread}</span>` : ""}</span>
+      </span>
+    </button>`).join("")
+    : `<div class="empty-list">${q ? "No chat with that name." : "No messages yet.<br>Tap <b>New message</b> to start one."}</div>`;
+}
+
+async function openChat(userId, keepScroll) {
+  const d = await getJSON("/api/messages/with/" + userId);
+  if (!d.with) return;
+  current = d.with;
+  $("app").classList.add("open");
+  $("no-chat").hidden = true;
+  ["chat-head", "bubbles"].forEach((id) => { $(id).hidden = false; });
+  $("composer").hidden = $("composer-note").hidden = !current.can_reply;
+  $("c-avatar").className = "avatar " + current.role;
+  $("c-avatar").textContent = initials(current.name);
+  $("c-name").textContent = current.name;
+  $("c-role").textContent = ROLE_LABEL[current.role] || current.role;
+  $("c-call").hidden = !current.phone;
+  if (current.phone) { $("c-call").href = "tel:" + current.phone.replace(/\s/g, ""); $("c-call").textContent = "\u{1F4DE} " + current.phone; }
+  const sig = d.messages.length + ":" + (d.messages.length ? d.messages[d.messages.length - 1].id + (d.messages[d.messages.length - 1].read_at || "") : "");
+  if (keepScroll && sig === lastSeen) return;                     // nothing new: leave the view alone
+  lastSeen = sig;
+  const box = $("bubbles");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  let html = "", day = "";
+  const lastMine = [...d.messages].reverse().find((m) => m.mine);
+  d.messages.forEach((m) => {
+    if (m.sent_at.slice(0, 10) !== day) { day = m.sent_at.slice(0, 10); html += `<div class="day-sep">${esc(dayLabel(m.sent_at))}</div>`; }
+    const side = m.mine ? "mine" : "theirs";
+    html += `<div class="bubble ${side}">${KIND_LABEL[m.kind] ? `<span class="kind">${KIND_LABEL[m.kind]}</span>` : ""}${esc(m.body)}</div>`;
+    if (m === lastMine || !m.mine) html += `<div class="meta ${side}">${esc(m.sent_at.slice(11, 16))}${m === lastMine ? (m.read_at ? " &middot; Seen" : " &middot; Sent") : ""}</div>`;
+  });
+  box.innerHTML = html || '<div class="day-sep">No messages yet. Say hello!</div>';
+  if (!keepScroll || nearBottom) box.scrollTop = box.scrollHeight;
+  if (window.refreshUnread) window.refreshUnread();
+  const t = THREADS.find((x) => x.user_id === current.user_id);
+  if (t && t.unread) { t.unread = 0; drawThreads(); }
+  drawThreads();
+}
+
+$("threads").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".thread");
+  if (b) { lastSeen = ""; openChat(Number(b.dataset.id)); }
+});
+$("find").addEventListener("input", drawThreads);
+$("back").addEventListener("click", () => { $("app").classList.remove("open"); current = null; drawThreads(); });
+
+// ---- write and send
+const grow = () => { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; };
+$("text").addEventListener("input", grow);
+$("text").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $("composer").requestSubmit(); }
+});
+$("composer").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const body = $("text").value.trim();
+  if (!body || !current) return;
+  $("send").disabled = true;
+  const r = await sendJSON("/api/messages", { to: [current.user_id], body });
+  $("send").disabled = false;
+  if (!r.ok) { alert(r.data.error || "The message was not sent."); return; }
+  $("text").value = ""; grow();
+  await openChat(current.user_id);
+  loadThreads();
+});
+
+// ---- new message window
+function recipients() {
+  const g = $("to-group").value;
+  if (g === "one") return $("to-one").value ? [Number($("to-one").value)] : [];
+  if (g === "barangay") return PEOPLE.filter((p) => p.role === "collector" && p.area.includes($("to-brgy").value)).map((p) => p.id);
+  const role = { collectors: "collector", officers: "officer", enro: "enro" }[g];
+  return PEOPLE.filter((p) => p.role === role).map((p) => p.id);
+}
+function showCount() {
+  $("one-wrap").hidden = $("to-group").value !== "one";
+  $("brgy-wrap").hidden = $("to-group").value !== "barangay";
+  const n = recipients().length;
+  $("to-count").textContent = $("to-group").value === "one" ? "" : `${n} people will get this, each in his own chat.`;
+}
+["to-group", "to-one", "to-brgy"].forEach((id) => $(id).addEventListener("change", showCount));
+$("new-btn").addEventListener("click", () => { $("new-msg").textContent = ""; showCount(); $("new-dlg").showModal(); $("new-text").focus(); });
+$("new-close").addEventListener("click", () => $("new-dlg").close());
+$("new-send").addEventListener("click", async () => {
+  const to = recipients(), body = $("new-text").value.trim();
+  if (!to.length) { report($("new-msg"), { ok: false, data: { error: "Choose who gets the message." } }); return; }
+  if (!body) { report($("new-msg"), { ok: false, data: { error: "Write a message first." } }); return; }
+  $("new-send").disabled = true;
+  const r = await sendJSON("/api/messages", { to, body });
+  $("new-send").disabled = false;
+  if (!r.ok) { report($("new-msg"), r); return; }
+  $("new-text").value = "";
+  $("new-dlg").close();
+  await loadThreads();
+  if (to.length === 1) { lastSeen = ""; openChat(to[0]); }
+  else if ($("quick-msg")) $("quick-msg").textContent = `Sent to ${r.data.sent} people.`;
+});
+
+// ---- officer quick actions
+async function quick(url, what) {
+  const r = await sendJSON(url, {});
+  if (!r.ok) { $("quick-msg").textContent = r.data.error || "Could not send."; return; }
+  const d = r.data;
+  $("quick-msg").textContent = d.sent ? `${what}: sent to ${d.sent} collector(s)` + (d.skipped ? `, ${d.skipped} already had one today.` : ".")
+    : (d.skipped ? `Everyone already got ${what.toLowerCase()} today.` : "Nobody to message right now.");
+  loadThreads();
+}
+if ($("q-reminders")) {
+  $("q-reminders").addEventListener("click", () => quick("/api/messages/reminders", "Route reminders"));
+  $("q-late").addEventListener("click", () => quick("/api/messages/late", "Late-route messages"));
+}
+
+(async () => {
+  [PEOPLE] = await Promise.all([getJSON("/api/messages/people"), loadThreads()]);
+  const label = { officer: "Officer", collector: "Collector", enro: "ENRO" };
+  $("to-one").innerHTML = PEOPLE.map((p) => `<option value="${p.id}">${esc(p.name)} (${label[p.role] || p.role})</option>`).join("");
+  const brgys = [...new Set(PEOPLE.flatMap((p) => p.role === "collector" ? p.area : []))].sort();
+  $("to-brgy").innerHTML = brgys.map((b) => `<option>${esc(b)}</option>`).join("");
+  const want = Number(new URLSearchParams(location.search).get("to"));
+  if (want && want !== ME) {
+    if (THREADS.some((t) => t.user_id === want)) openChat(want);
+    else if (PEOPLE.some((p) => p.id === want)) { $("to-one").value = String(want); $("new-btn").click(); }
+  }
+  // Keep it live: the open chat every 5 seconds, the list every 15 (only while the tab is shown).
+  setInterval(() => { if (current && !document.hidden) openChat(current.user_id, true); }, 5000);
+  setInterval(() => { if (!document.hidden) loadThreads(); }, 15000);
+})();
+</script>
+</body>
+</html>

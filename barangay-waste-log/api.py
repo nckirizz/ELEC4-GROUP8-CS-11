@@ -16,7 +16,7 @@ from pipeline.clean import CleanStage
 from pipeline import process as process_helpers
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
 from pipeline.store import StoreStage
-from services import excel, importer, sms, testrun, weather
+from services import excel, importer, testrun, weather
 from pipeline.run import run_pipeline
 from pipeline.validate import ValidateStage, WASTE_TYPES, parse_date, today_in_lingayen
 
@@ -717,6 +717,7 @@ def delete_user(user_id):
         conn.execute("UPDATE routes SET collector_id = NULL WHERE collector_id = ?", (user_id,))
         conn.execute("UPDATE violations SET recorded_by = NULL WHERE recorded_by = ?", (user_id,))
         conn.execute("UPDATE route_done SET done_by = NULL WHERE done_by = ?", (user_id,))   # keep the history
+        conn.execute("DELETE FROM messages WHERE sender_id = ? OR recipient_id = ?", (user_id, user_id))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         conn.commit()
     return jsonify({"deleted": user_id}), 200
@@ -830,128 +831,202 @@ def _late_rows(conn, now):
 @roles_required("officer", "enro")
 def late_routes():
     """Today's routes (Lingayen time) that are more than LATE_AFTER_MINUTES past their start time
-    and not marked done yet, with the collector's phone so the officer can call or text."""
+    and not marked done yet, with the collector's phone so the officer can call or message him."""
     now = datetime.now(MANILA)
     today, day = now.date().isoformat(), WEEKDAYS[now.weekday()]
     with closing(_db()) as conn:
         late = _late_rows(conn, now)
         scheduled = conn.execute("SELECT COUNT(*) FROM routes WHERE collection_day = ?", (day,)).fetchone()[0]
-        texted = {r[0] for r in conn.execute("SELECT route_id FROM sms_log WHERE kind = 'late' AND status != 'failed' "
-                                             "AND substr(sent_at, 1, 10) = ?", (today,))}
+        messaged = _late_messaged_today(conn, today)
     for r in late:
-        r["texted"] = r["id"] in texted
+        r["messaged"] = r["id"] in messaged
     return jsonify({"day": day, "date": today, "now": now.strftime("%H:%M"), "scheduled_today": scheduled,
                     "late_after_minutes": LATE_AFTER_MINUTES, "late": late}), 200
 
 
-# ---- SMS: text collectors (services/sms.py does the sending) ------------------------------
+# ---- messages inside EcoTrack (no SMS, no app: the chat icon next to the name) -----------
 
-MAX_SMS_PER_REQUEST = 60
-
-
-def _send_and_log(conn, to_name, phone, message, kind="manual", route_id=None):
-    """Send one text and save it in sms_log, whatever happens. Returns the log entry."""
-    entry = {"to_name": to_name or "", "phone": phone or "", "message": message, "kind": kind,
-             "route_id": route_id, "provider": sms.provider(), "detail": ""}
-    try:
-        result = sms.send(phone, message)
-        entry.update(status=result["status"], phone=result["phone"], detail=result["reference"])
-    except sms.SmsError as exc:
-        entry.update(status="failed", detail=str(exc))
-    entry["sent_at"] = datetime.now(MANILA).strftime("%Y-%m-%d %H:%M")
-    entry["sent_by"] = session.get("name", "")
-    cur = conn.execute("INSERT INTO sms_log (sent_at, to_name, phone, message, kind, route_id, provider, status, "
-                       "detail, sent_by) VALUES (:sent_at, :to_name, :phone, :message, :kind, :route_id, "
-                       ":provider, :status, :detail, :sent_by)", entry)
-    entry["id"] = cur.lastrowid
-    return entry
+MAX_MESSAGE = 1000
+MAX_RECIPIENTS = 60
 
 
-def _sms_summary(entries):
-    count = lambda st: sum(1 for e in entries if e["status"] == st)
-    return {"sent": count("sent"), "test": count("test"), "failed": count("failed"), "messages": entries,
-            "mode": sms.provider()}
+def _now_text():
+    return datetime.now(MANILA).strftime("%Y-%m-%d %H:%M:%S")
 
 
-@api.get("/sms")
-@roles_required("officer", "enro")
-def sms_log():
+def _may_message(me_role, other_role):
+    """Officers may message anyone; collectors and ENRO staff message officers."""
+    return me_role == "officer" or other_role == "officer"
+
+
+def _send_message(conn, sender_id, recipient_id, body, kind="chat", route_id=None):
+    cur = conn.execute("INSERT INTO messages (sender_id, recipient_id, body, kind, route_id, sent_at) "
+                       "VALUES (?, ?, ?, ?, ?, ?)", (sender_id, recipient_id, body, kind, route_id, _now_text()))
+    return cur.lastrowid
+
+
+def _late_messaged_today(conn, today):
+    return {r[0] for r in conn.execute("SELECT route_id FROM messages WHERE kind = 'late' "
+                                       "AND substr(sent_at, 1, 10) = ?", (today,))}
+
+
+def _message_body(value):
+    body = str(value or "").strip()
+    body = "\n".join(" ".join(line.split()) for line in body.splitlines()).strip()
+    if not body:
+        return None, "the message is empty"
+    if len(body) > MAX_MESSAGE:
+        return None, f"the message is too long (maximum {MAX_MESSAGE} characters)"
+    return body, None
+
+
+@api.get("/messages/unread")
+@login_required
+def unread_messages():
+    """How many messages are waiting: the red number on the chat icon."""
     with closing(_db()) as conn:
-        rows = conn.execute("SELECT * FROM sms_log ORDER BY id DESC LIMIT 500").fetchall()
-    return jsonify({"status": sms.status(), "messages": [dict(r) for r in rows]}), 200
+        count = conn.execute("SELECT COUNT(*) FROM messages WHERE recipient_id = ? AND read_at IS NULL",
+                             (session["user_id"],)).fetchone()[0]
+    return jsonify({"unread": count}), 200
 
 
-@api.post("/sms")
-@roles_required("officer")
-def send_sms():
-    """Body: {"user_ids": [1, 2], "message": "..."}. One text per person."""
+@api.get("/messages")
+@login_required
+def message_threads():
+    """One entry per person I have messages with: the last message and how many are unread."""
+    me = session["user_id"]
+    with closing(_db()) as conn:
+        rows = conn.execute(
+            "SELECT m.*, CASE WHEN m.sender_id = :me THEN m.recipient_id ELSE m.sender_id END AS other "
+            "FROM messages m WHERE m.sender_id = :me OR m.recipient_id = :me ORDER BY m.id DESC", {"me": me}).fetchall()
+        people = {r["id"]: r for r in conn.execute("SELECT id, full_name, role, phone FROM users")}
+    threads = {}
+    for r in rows:
+        other = r["other"]
+        if other not in people:
+            continue
+        t = threads.get(other)
+        if t is None:
+            p = people[other]
+            t = threads[other] = {"user_id": other, "name": p["full_name"], "role": p["role"], "phone": p["phone"],
+                                  "last": r["body"], "last_at": r["sent_at"], "last_from_me": r["sender_id"] == me,
+                                  "unread": 0}
+        if r["recipient_id"] == me and r["read_at"] is None:
+            t["unread"] += 1
+    return jsonify(list(threads.values())), 200
+
+
+@api.get("/messages/people")
+@login_required
+def message_people():
+    """Who I can start a chat with."""
+    role = session.get("role")
+    with closing(_db()) as conn:
+        rows = conn.execute("SELECT id, full_name AS name, role, area FROM users WHERE id != ? "
+                            "ORDER BY CASE role WHEN 'officer' THEN 0 WHEN 'collector' THEN 1 ELSE 2 END, full_name",
+                            (session["user_id"],)).fetchall()
+    return jsonify([{**dict(r), "area": _area_list(r["area"])} for r in rows if _may_message(role, r["role"])]), 200
+
+
+@api.get("/messages/with/<int:user_id>")
+@login_required
+def message_chat(user_id):
+    """The whole chat with one person, oldest first. Opening it marks their messages as read."""
+    me = session["user_id"]
+    with closing(_db()) as conn:
+        other = conn.execute("SELECT id, full_name, role, phone FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not other or user_id == me:
+            return _error("user not found", 404)
+        rows = conn.execute("SELECT id, sender_id, body, kind, sent_at, read_at FROM messages "
+                            "WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?) "
+                            "ORDER BY id", (me, user_id, user_id, me)).fetchall()
+        conn.execute("UPDATE messages SET read_at = ? WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL",
+                     (_now_text(), user_id, me))
+        conn.commit()
+    return jsonify({"with": {"user_id": other["id"], "name": other["full_name"], "role": other["role"],
+                             "phone": other["phone"], "can_reply": _may_message(session["role"], other["role"])},
+                    "messages": [{**dict(r), "mine": r["sender_id"] == me} for r in rows]}), 200
+
+
+@api.post("/messages")
+@login_required
+def send_message():
+    """Body: {"to": [user ids], "body": "..."}. One copy per person, each in its own chat."""
     data = _json_body()
     if data is None:
         return _error("body must be a JSON object", 400)
-    ids = data.get("user_ids")
-    if not isinstance(ids, list) or not ids or not all(isinstance(i, int) for i in ids):
-        return _error("choose at least one person to text", 400)
-    if len(set(ids)) > MAX_SMS_PER_REQUEST:
-        return _error(f"at most {MAX_SMS_PER_REQUEST} people at a time", 400)
-    try:
-        message = sms.check_message(data.get("message"))
-    except sms.SmsError as exc:
-        return _error(str(exc), 400)
+    ids = data.get("to")
+    if isinstance(ids, int) and not isinstance(ids, bool):
+        ids = [ids]
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        return _error("choose who gets the message", 400)
+    ids = sorted(set(ids) - {session["user_id"]})
+    if not ids:
+        return _error("you cannot message yourself", 400)
+    if len(ids) > MAX_RECIPIENTS:
+        return _error(f"at most {MAX_RECIPIENTS} people at a time", 400)
+    body, error = _message_body(data.get("body"))
+    if error:
+        return _error(error, 400)
     with closing(_db()) as conn:
-        people = conn.execute("SELECT id, full_name, phone FROM users WHERE id IN (%s) ORDER BY full_name"
-                              % ",".join("?" * len(set(ids))), sorted(set(ids))).fetchall()
-        if len(people) != len(set(ids)):
+        people = conn.execute("SELECT id, role FROM users WHERE id IN (%s)" % ",".join("?" * len(ids)), ids).fetchall()
+        if len(people) != len(ids):
             return _error("unknown account in the list", 400)
-        entries = [_send_and_log(conn, p["full_name"], p["phone"], message) for p in people]
+        if not all(_may_message(session["role"], p["role"]) for p in people):
+            return _error("collectors and ENRO staff can message barangay officers only", 403)
+        sent = [_send_message(conn, session["user_id"], p["id"], body) for p in people]
         conn.commit()
-    return jsonify(_sms_summary(entries)), 200
+    return jsonify({"sent": len(sent), "ids": sent}), 201
 
 
-@api.post("/sms/late")
+@api.post("/messages/late")
 @roles_required("officer")
-def sms_late_collectors():
-    """Text every collector whose route is late today. A route already texted today is skipped."""
+def message_late_collectors():
+    """Message every collector whose route is late today. A route already messaged today is skipped."""
     now = datetime.now(MANILA)
     today = now.date().isoformat()
+    sent, skipped = 0, 0
     with closing(_db()) as conn:
-        texted = {r[0] for r in conn.execute("SELECT route_id FROM sms_log WHERE kind = 'late' AND status != 'failed' "
-                                             "AND substr(sent_at, 1, 10) = ?", (today,))}
-        entries, skipped = [], 0
+        done_before = _late_messaged_today(conn, today)
         for r in _late_rows(conn, now):
-            if r["id"] in texted or not r["collector_id"]:
+            if r["id"] in done_before or not r["collector_id"]:
                 skipped += 1
                 continue
-            text = (f"EcoTrack: Hi {r['collector']}, your {r['time']} route in {r['purok']}, {r['barangay']} "
-                    f"is not marked done yet. Please finish it and tap Mark as done, or call the barangay office.")
-            entries.append(_send_and_log(conn, r["collector"], r["collector_phone"], text, "late", r["id"]))
+            _send_message(conn, session["user_id"], r["collector_id"],
+                          f"Hi {r['collector']}, your {r['time']} route in {r['purok']}, {r['barangay']} is not "
+                          f"marked done yet. Please finish it and tap Mark as done, or reply here if there is a problem.",
+                          "late", r["id"])
+            sent += 1
         conn.commit()
-    return jsonify({**_sms_summary(entries), "skipped": skipped}), 200
+    return jsonify({"sent": sent, "skipped": skipped}), 200
 
 
-@api.post("/sms/reminders")
+@api.post("/messages/reminders")
 @roles_required("officer")
-def sms_route_reminders():
-    """Text each collector who has routes today one reminder listing them (once per day)."""
+def message_route_reminders():
+    """Message each collector who has routes today one reminder listing them (once a day)."""
     now = datetime.now(MANILA)
     today, day = now.date().isoformat(), WEEKDAYS[now.weekday()]
+    sent, skipped = 0, 0
     with closing(_db()) as conn:
-        already = {r[0] for r in conn.execute("SELECT to_name FROM sms_log WHERE kind = 'reminder' AND "
-                                              "status != 'failed' AND substr(sent_at, 1, 10) = ?", (today,))}
+        already = {r[0] for r in conn.execute("SELECT recipient_id FROM messages WHERE kind = 'reminder' "
+                                              "AND substr(sent_at, 1, 10) = ?", (today,))}
         routes = conn.execute(ROUTE_SQL + " WHERE r.collection_day = ? AND r.collector_id IS NOT NULL "
                               "ORDER BY u.full_name, r.collection_time", (day,)).fetchall()
-        by_collector = {}
+        mine = {}
         for r in routes:
-            by_collector.setdefault((r["collector"], r["collector_phone"]), []).append(r)
-        entries, skipped = [], 0
-        for (name, phone), mine in by_collector.items():
-            if name in already:
+            mine.setdefault(r["collector_id"], []).append(r)
+        for collector_id, list_ in mine.items():
+            if collector_id in already:
                 skipped += 1
                 continue
-            stops = "; ".join(f"{r['time']} {r['purok']}, {r['barangay']}" for r in mine)
-            text = f"EcoTrack reminder for today ({day}): {stops}. Tap Mark as done after each route."
-            entries.append(_send_and_log(conn, name, phone, text[:sms.MAX_LENGTH], "reminder"))
+            stops = "\n".join(f"- {r['time']} {r['purok']}, {r['barangay']}" for r in list_)
+            _send_message(conn, session["user_id"], collector_id,
+                          f"Good morning! Your routes today ({day}):\n{stops}\nTap Mark as done after each route.",
+                          "reminder")
+            sent += 1
         conn.commit()
-    return jsonify({**_sms_summary(entries), "skipped": skipped, "day": day}), 200
+    return jsonify({"sent": sent, "skipped": skipped, "day": day}), 200
 
 
 # A drawn route must stay in and around Lingayen (a wrong click far away is refused).
