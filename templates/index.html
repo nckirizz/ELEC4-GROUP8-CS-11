@@ -284,6 +284,8 @@ async function init() {
     ALL_B = await getJSON("/api/barangays");
     $("k-brgy").textContent = ALL_B.filter((b) => b.puroks > 0).length + " of " + ALL_B.length;
     $("show-all").addEventListener("change", drawRollup);
+    // Every barangay has puroks in the sample data, so the box only shows when one has none.
+    $("show-all").closest("label").hidden = !ALL_B.some((b) => !b.puroks);
     // Month picker: the months that have collections, newest first.
     const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     (await getJSON("/api/reports/months")).forEach((m) => $("f-month").insertAdjacentHTML("beforeend",

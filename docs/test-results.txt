@@ -1,3 +1,10 @@
+test_collections_list_can_show_every_record (test_all_barangays.TestAllBarangaysHaveData.test_collections_list_can_show_every_record) ... ok
+test_dashboard_and_report_cover_all_32 (test_all_barangays.TestAllBarangaysHaveData.test_dashboard_and_report_cover_all_32) ... ok
+test_every_barangay_has_puroks_routes_and_collections (test_all_barangays.TestAllBarangaysHaveData.test_every_barangay_has_puroks_routes_and_collections) ... ok
+test_every_barangay_is_in_exactly_one_collector_area (test_all_barangays.TestAllBarangaysHaveData.test_every_barangay_is_in_exactly_one_collector_area) ... ok
+test_every_centre_is_known_and_inside_lingayen (test_all_barangays.TestAllBarangaysHaveData.test_every_centre_is_known_and_inside_lingayen) ... ok
+test_officer_can_draw_a_route_in_the_southernmost_barangay (test_all_barangays.TestAllBarangaysHaveData.test_officer_can_draw_a_route_in_the_southernmost_barangay) ... ok
+test_purok_count_follows_population (test_all_barangays.TestAllBarangaysHaveData.test_purok_count_follows_population) ... ok
 test_add_collection_returns_201_and_cleaned_record (test_api.TestApi.test_add_collection_returns_201_and_cleaned_record) ... ok
 test_barangay_list_is_the_32_real_ones (test_api.TestApi.test_barangay_list_is_the_32_real_ones) ... ok
 test_collection_for_an_unknown_barangay_is_400 (test_api.TestApi.test_collection_for_an_unknown_barangay_is_400) ... ok
@@ -249,6 +256,6 @@ test_logged_in_gets_200_even_when_open_meteo_is_down (test_weather.TestWeatherAp
 test_needs_login (test_weather.TestWeatherApi.test_needs_login) ... ok
 
 ----------------------------------------------------------------------
-Ran 234 tests in 21.382s
+Ran 241 tests in 22.662s
 
 OK

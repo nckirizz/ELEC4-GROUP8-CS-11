@@ -73,7 +73,7 @@ let ROWS = [];
 const actions = (id) => OFFICER ? `<td class="actcol"><button class="small" data-edit="${id}">Edit</button><button class="small danger" data-del="${id}">Delete</button></td>` : "";
 
 async function load() {
-  const q = new URLSearchParams({ limit: 2000 });
+  const q = new URLSearchParams({ limit: 10000 });
   [["barangay", "f-barangay"], ["purok", "f-purok"], ["waste_type", "f-type"], ["month", "f-month"]].forEach(([k, id]) => { if ($(id).value) q.set(k, $(id).value); });
   ROWS = await getJSON("/api/collections?" + q);
   $("rows").innerHTML = ROWS.length ? ROWS.map((r) =>

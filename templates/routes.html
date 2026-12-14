@@ -143,15 +143,15 @@ async function load() {
 }
 
 /* ---- map: a simple sample route line --------------------------------------------------------
-   Each sample barangay has an approximate centre in Lingayen. The line is a made-up loop around
-   that centre, so the map shows the idea of the route until an officer draws the real one. */
-// Centre of each sample barangay (PhilAtlas, https://www.philatlas.com, Lingayen barangay pages).
-// Barangays here are small (Maniboc and Pangapisan North centres are under 1 km apart), so every
-// sample route stays within about 300 m of its centre.
-const CENTRE = {
-  "Poblacion": [16.0202, 120.2313], "Libsong East": [16.0313, 120.2437],
-  "Maniboc": [16.0283, 120.2211], "Pangapisan North": [16.0240, 120.2150],
-};
+   Every barangay has its centre from PhilAtlas (https://www.philatlas.com, the Lingayen barangay
+   pages; sent by /api/barangays as lat and lng). The line is a made-up loop around that centre,
+   so the map shows the idea of the route until an officer draws the real one. Barangays here are
+   small (some centres are under 1 km apart), so every sample route stays within about 300 m. */
+const TOWN = [16.0214, 120.2316];
+function CENTRE_OF(name) {
+  const b = BARANGAYS.find((x) => x.name === name);
+  return b && b.lat != null ? [b.lat, b.lng] : TOWN;
+}
 const LOOP = [[-0.0030, -0.0035], [0.0010, 0.0030], [0.0055, 0.0005], [0.0045, -0.0045], [0.0005, -0.0065], [-0.0040, -0.0040], [-0.0060, 0.0020]];
 let map = null, layer = null;
 const TODAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
@@ -175,7 +175,7 @@ function showRoute(id) {
   stopDrawing();
   $("d-clear").hidden = !(r.path && r.path.length);
   if (r.path && r.path.length >= 2) { showDrawn(r); return; }   // an officer drew this route: show that
-  const centre = CENTRE[r.barangay] || [16.0214, 120.2316];
+  const centre = CENTRE_OF(r.barangay);
   // Each purok gets its own part of the barangay: Purok 1 to the north-east, Purok 2 to the east,
   // and so on around the centre. The loop is also turned a little per purok, so no two routes in
   // a barangay draw the same line.
@@ -237,7 +237,7 @@ $("d-start").onclick = () => {
   drawing = { points: [], line: L.polyline([], { color: "#e07b00", weight: 6, dashArray: "6 6" }).addTo(map), dots: L.layerGroup().addTo(map) };
   map.on("click", addPoint);
   map.getContainer().style.cursor = "crosshair";
-  map.setView(CENTRE[r.barangay] || [16.0214, 120.2316], 17);
+  map.setView(CENTRE_OF(r.barangay), 17);
   $("d-tools").hidden = false; $("d-start").hidden = true; $("d-msg").textContent = "";
   redrawSketch();
 };

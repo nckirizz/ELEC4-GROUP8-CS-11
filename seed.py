@@ -11,11 +11,11 @@ from pathlib import Path
 from itertools import product
 
 from auth import hash_password
-from database import get_connection
+from database import BARANGAY_FACTS, BARANGAYS, SAMPLE_BARANGAYS, get_connection
 
 DEMO_PASSWORD = "waste2026"
 USERS_PER_ROLE = 20
-VIOLATION_COUNT = 90
+VIOLATION_COUNT = 300
 ROUTE_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 ROUTE_TIMES = ["05:30", "06:00", "06:30", "07:00", "07:30", "08:00"]
 WEEKDAY = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
@@ -32,26 +32,30 @@ WEIGHT_RANGE = {"biodegradable": (90, 160), "recyclable": (25, 70),
                 "residual": (60, 130), "special": (2, 15)}
 VIOLATIONS = ["Mixed waste", "Unsegregated biodegradable", "Residual in recyclable bin",
               "Improper container", "Burning of waste", "Illegal dumping"]
-# Each collector covers barangays that are close to each other: collectors 01-10 work Maniboc and
-# Pangapisan North, collectors 11-20 work Libsong East and Poblacion.
-AREAS = [("Maniboc", "Pangapisan North"), ("Libsong East", "Poblacion")]
+# Neighbouring barangays, grouped by their PhilAtlas centres (see database.BARANGAY_FACTS).
+# Two collectors work each area: collectors 01-02 the first area, 03-04 the second, and so on.
+AREAS = [
+    ("Maniboc", "Pangapisan North", "Pangapisan Sur", "Dorongan"),          # west of the town centre
+    ("Libsong East", "Libsong West", "Poblacion", "Tonton"),                # town centre and north-east
+    ("Matalava", "Naguelguel", "Namolan"),                                  # east
+    ("Baay", "Balococ", "Quibaol", "Talogtog"),                             # south of the town centre
+    ("Bantayan", "Dulag", "Tumbar"),                                        # south
+    ("Aliwekwek", "Basing", "Malawa"),                                      # south-east
+    ("Lasip", "Rosario", "Wawa"),                                           # far south
+    ("Balangobong", "Capandanan", "Domalandan Center", "Domalandan East"),  # west
+    ("Domalandan West", "Malimpuec"),                                       # farther west
+    ("Estanza", "Sabangan"),                                                # far west, by the coast
+]
+COLLECTORS_PER_AREA = USERS_PER_ROLE // len(AREAS)
 
-# Street names per sample barangay, as listed by a Lingayen resident from Google Maps (checked
-# against the BIR zonal-value listing). Which purok a street falls in is NOT known, so every route
-# lists streets of its barangay (a long street can cross a barangay boundary).
-STREETS = {
-    "Maniboc": ["Maniboc Street", "Salvacion Street", "Don Roman Street", "Vila Street", "Mayor Street",
-                "Senior San Roque Street", "Camanggaan Street", "Dike Road", "Castillo Street"],
-    "Pangapisan North": ["Pangapisan North Street", "Congressman Street", "Don Claudio Street",
-                         "Sitio Aplaya"],
-    "Libsong East": ["Sagrado Street", "Maramba Boulevard", "Sta. Rosa Street", "Libsong Road",
-                     "Casaclang Street", "Leytc Road", "Sacred Heart"],
-    "Poblacion": ["Avenida Rizal West", "Avenida Rizal East", "Alvear II", "Bengson Street",
-                  "Guilig Street", "Soriano Street", "Padilla Street", "Ramos Street",
-                  "Torres-Bugallon Street", "Panfilo Lopez Street", "P. Moran Street",
-                  "Sto. Nino Street", "Solis Street", "Jimenez Street", "Primicias Street",
-                  "New Street", "Jacoba Street"],
-}
+
+def puroks_for(name):
+    """How many sample puroks a barangay gets: about one per 1,000 people (2020 census),
+    at least 3 and at most 8. The four first sample barangays already have 8 (database.py)."""
+    population = BARANGAY_FACTS[name][2]
+    return max(3, min(8, round(population / 1000)))
+
+
 NOTES = ["Reminded household", "First warning", "Repeat violation", "Reported by collector", ""]
 
 
@@ -88,32 +92,44 @@ def _seed_all(conn):
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (f"{role}{n + 1:02d}", f"{first} {last}", role, shared_hash,
                  f"0900 000 {index * USERS_PER_ROLE + n + 1:04d}",
-                 ",".join(AREAS[n * len(AREAS) // USERS_PER_ROLE]) if role == "collector" else ""))
+                 ",".join(AREAS[n // COLLECTORS_PER_AREA]) if role == "collector" else ""))
             ids[role].append(cur.lastrowid)
 
-    # Puroks come from database.init_db (Purok 1 to 8 in each of the four sample barangays).
-    purok_ids = [r["id"] for r in conn.execute(
-        "SELECT p.id FROM puroks p JOIN barangays b ON b.id = p.barangay_id ORDER BY b.name, p.id")]
-    barangay_of = {r["id"]: r["name"] for r in conn.execute(
-        "SELECT p.id, b.name FROM puroks p JOIN barangays b ON b.id = p.barangay_id")}
+    # Puroks: Purok 1 to 8 in the four first sample barangays come from database.init_db; every
+    # other barangay gets its sample puroks here, so all 32 barangays of Lingayen have data.
+    for name in BARANGAYS:
+        if name in SAMPLE_BARANGAYS:
+            continue
+        barangay_id = conn.execute("SELECT id FROM barangays WHERE name = ?", (name,)).fetchone()["id"]
+        conn.executemany("INSERT OR IGNORE INTO puroks (barangay_id, name) VALUES (?, ?)",
+                         [(barangay_id, f"Purok {n}") for n in range(1, puroks_for(name) + 1)])
+    puroks = conn.execute("SELECT p.id, b.name AS barangay FROM puroks p JOIN barangays b ON b.id = p.barangay_id "
+                          "ORDER BY b.name, LENGTH(p.name), p.name").fetchall()
+    purok_ids = [r["id"] for r in puroks]
+    barangay_of = {r["id"]: r["barangay"] for r in puroks}
+    area_of = {name: a for a, names in enumerate(AREAS) for name in names}
 
-    # One collection route per purok. Days rotate Mon to Sat; each of the 20 collectors covers
-    # one or two routes. A route lists the streets the collector passes (real street names of that barangay).
+    # One collection route per purok, given to one of the two collectors of that area in turn.
+    # A collector's routes spread over Mon to Sat first; on a day with a second or third route,
+    # it starts an hour later than the one before, so no two of his routes start at the same time.
     routes = []
-    per_group = USERS_PER_ROLE // len(AREAS)
-    used = {g: 0 for g in range(len(AREAS))}
-    for i, purok_id in enumerate(purok_ids):
-        day = ROUTE_DAYS[i % len(ROUTE_DAYS)]
-        group = next(g for g, names in enumerate(AREAS) if barangay_of[purok_id] in names)
-        collector_id = ids["collector"][group * per_group + used[group] % per_group]   # a collector of that area
-        used[group] += 1
-        streets = STREETS[barangay_of[purok_id]]
-        stops = "; ".join(streets[(i + k) % len(streets)] for k in range(min(3, len(streets))))
+    turn = {a: 0 for a in range(len(AREAS))}
+    count = {}
+    for purok_id in purok_ids:
+        area = area_of[barangay_of[purok_id]]
+        collector_id = ids["collector"][area * COLLECTORS_PER_AREA + turn[area] % COLLECTORS_PER_AREA]
+        turn[area] += 1
+        n = count[collector_id] = count.get(collector_id, -1) + 1        # his n-th route (0, 1, 2, ...)
+        day = ROUTE_DAYS[(n + area) % len(ROUTE_DAYS)]
+        when = ROUTE_TIMES[(area + 2 * (n // len(ROUTE_DAYS))) % len(ROUTE_TIMES)]
         cur = conn.execute(
             "INSERT INTO routes (name, purok_id, stops, collection_day, collector_id, collection_time) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (f"Route {i + 1}", purok_id, stops, day, collector_id, ROUTE_TIMES[i % len(ROUTE_TIMES)]))
+            "VALUES (?, ?, '', ?, ?, ?)", (f"Route {len(routes) + 1}", purok_id, day, collector_id, when))
         routes.append((cur.lastrowid, purok_id, day, collector_id))
+
+    # A purok of a small barangay has fewer households, so less garbage per pickup.
+    people = {pid: BARANGAY_FACTS[barangay_of[pid]][2] / puroks_for_count(conn, barangay_of[pid]) for pid in purok_ids}
+    size = {pid: max(0.45, min(1.3, people[pid] / 1000)) for pid in purok_ids}
 
     # How well each purok segregates: above 1 means more compostable/recyclable waste.
     discipline = {pid: rng.uniform(0.55, 1.45) for pid in purok_ids}
@@ -130,7 +146,7 @@ def _seed_all(conn):
                     scale = 2 - factor
                 else:
                     scale = 1
-                kg = round(rng.uniform(low, high) * scale, 1)
+                kg = round(rng.uniform(low, high) * scale * size[purok_id], 1)
                 conn.execute(
                     "INSERT INTO collections "
                     "(collected_on, purok_id, waste_type, weight_kg, collector_id, route_id) "
@@ -145,3 +161,9 @@ def _seed_all(conn):
             "VALUES (?, ?, ?, ?, ?, ?)",
             (when.isoformat(), rng.choice(purok_ids), rng.choice(VIOLATIONS),
              rng.choice(NOTES), rng.choice(ids["officer"]), int(rng.random() < 0.4)))
+
+
+def puroks_for_count(conn, name):
+    """Number of puroks the barangay has now (8 for the first four sample barangays)."""
+    return conn.execute("SELECT COUNT(*) FROM puroks p JOIN barangays b ON b.id = p.barangay_id "
+                        "WHERE b.name = ?", (name,)).fetchone()[0]

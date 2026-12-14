@@ -16,6 +16,28 @@ BARANGAYS = ("Aliwekwek", "Baay", "Balangobong", "Balococ", "Bantayan", "Basing"
              "Matalava", "Naguelguel", "Namolan", "Pangapisan North", "Pangapisan Sur", "Poblacion",
              "Quibaol", "Rosario", "Sabangan", "Talogtog", "Tonton", "Tumbar", "Wawa")
 
+# Centre (latitude, longitude) and 2020 population of each barangay, from its PhilAtlas page
+# (https://www.philatlas.com/luzon/r01/pangasinan/lingayen.html). The route map starts each
+# sample line at the centre, and the demo data gives bigger barangays more puroks.
+BARANGAY_FACTS = {
+    "Aliwekwek": (15.9661, 120.2527, 1549), "Baay": (16.0097, 120.2245, 5818),
+    "Balangobong": (16.0178, 120.2016, 1294), "Balococ": (15.9975, 120.2242, 2286),
+    "Bantayan": (15.9849, 120.2180, 1226), "Basing": (15.9753, 120.2579, 3029),
+    "Capandanan": (16.0242, 120.2010, 2517), "Domalandan Center": (16.0069, 120.1978, 2066),
+    "Domalandan East": (16.0076, 120.2032, 2441), "Domalandan West": (16.0074, 120.1821, 2685),
+    "Dorongan": (16.0182, 120.2144, 336), "Dulag": (15.9912, 120.2522, 1874),
+    "Estanza": (16.0217, 120.1761, 4105), "Lasip": (15.9409, 120.2541, 2089),
+    "Libsong East": (16.0313, 120.2437, 6467), "Libsong West": (16.0291, 120.2360, 5285),
+    "Malawa": (15.9564, 120.2741, 2158), "Malimpuec": (16.0169, 120.1898, 3872),
+    "Maniboc": (16.0283, 120.2211, 8149), "Matalava": (16.0095, 120.2521, 2931),
+    "Naguelguel": (16.0023, 120.2475, 3011), "Namolan": (16.0175, 120.2500, 2627),
+    "Pangapisan North": (16.0240, 120.2150, 8502), "Pangapisan Sur": (16.0214, 120.2205, 1791),
+    "Poblacion": (16.0202, 120.2313, 12855), "Quibaol": (16.0030, 120.2316, 3259),
+    "Rosario": (15.9449, 120.2671, 2521), "Sabangan": (16.0268, 120.1523, 1575),
+    "Talogtog": (15.9948, 120.2371, 773), "Tonton": (16.0265, 120.2494, 4788),
+    "Tumbar": (15.9857, 120.2464, 1794), "Wawa": (15.9529, 120.2533, 2055),
+}
+
 
 def get_connection(path=None):
     conn = sqlite3.connect(path or os.getenv("DATABASE_PATH", "waste.db"))
@@ -76,7 +98,8 @@ def init_db(path=None):
         conn.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
         conn.executemany("INSERT OR IGNORE INTO barangays (name, municipality) VALUES (?, ?)",
                          [(name, MUNICIPALITY) for name in BARANGAYS])
-        # Each sample barangay starts with Purok 1 to 8. Officers can add more puroks later.
+        # The first four sample barangays start with Purok 1 to 8 (the demo data in seed.py gives
+        # the other 28 their puroks). Officers can add more puroks later.
         for name in SAMPLE_BARANGAYS:
             barangay_id = conn.execute("SELECT id FROM barangays WHERE name = ?", (name,)).fetchone()["id"]
             conn.executemany("INSERT OR IGNORE INTO puroks (barangay_id, name) VALUES (?, ?)",

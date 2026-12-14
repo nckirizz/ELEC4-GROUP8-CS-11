@@ -11,7 +11,7 @@ from werkzeug.utils import secure_filename
 from flask import Blueprint, current_app, jsonify, request, session
 
 from auth import ROLES, hash_password, login_required, roles_required, verify_password
-from database import get_connection
+from database import BARANGAY_FACTS, get_connection
 from pipeline.clean import CleanStage
 from pipeline import process as process_helpers
 from pipeline.process import DIVERSION_TYPES, TARGET_DIVERSION_PERCENT, ProcessStage
@@ -105,7 +105,11 @@ def list_barangays():
         rows = conn.execute(
             "SELECT b.id, b.name, b.municipality, COUNT(p.id) AS puroks FROM barangays b "
             "LEFT JOIN puroks p ON p.barangay_id = b.id GROUP BY b.id ORDER BY b.name").fetchall()
-    return jsonify([dict(r) for r in rows]), 200
+    out = []
+    for r in rows:                         # add the centre and population (PhilAtlas) when known
+        lat, lng, population = BARANGAY_FACTS.get(r["name"], (None, None, None))
+        out.append({**dict(r), "lat": lat, "lng": lng, "population": population})
+    return jsonify(out), 200
 
 
 @api.get("/puroks")
@@ -227,6 +231,9 @@ def _collection_rows(limit):
         return [dict(r) for r in conn.execute(sql, params).fetchall()], None
 
 
+MAX_LIST = 10000          # every barangay has data now: about 4,300 sample collections
+
+
 @api.get("/collections")
 @login_required
 def list_collections():
@@ -234,8 +241,8 @@ def list_collections():
         limit = int(request.args.get("limit", 100))
     except ValueError:
         return _error("limit must be a whole number", 400)
-    if not 1 <= limit <= 2000:
-        return _error("limit must be between 1 and 2000", 400)
+    if not 1 <= limit <= MAX_LIST:
+        return _error(f"limit must be between 1 and {MAX_LIST}", 400)
     rows, error = _collection_rows(limit)
     if error:
         return _error(error, 400)
@@ -948,7 +955,7 @@ def sms_route_reminders():
 
 
 # A drawn route must stay in and around Lingayen (a wrong click far away is refused).
-LINGAYEN_BOX = (15.95, 16.10, 120.10, 120.32)     # south, north, west, east
+LINGAYEN_BOX = (15.92, 16.10, 120.10, 120.32)     # south, north, west, east (Lasip is at 15.94)
 MAX_PATH_POINTS = 500
 
 

@@ -6,6 +6,7 @@
   --radius:14px;
 }
 * { box-sizing:border-box; }
+[hidden] { display:none !important; }          /* hidden always hides, even on flex or grid boxes */
 body { margin:0; background:linear-gradient(#d9f5e2 0, var(--bg) 340px) no-repeat, var(--bg); color:var(--ink); font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; line-height:1.45; }
 main { max-width:1120px; margin:0 auto; padding:24px 16px 56px; }
 h1 { color:#0f6a31; font-size:1.7rem; margin:4px 0 4px; letter-spacing:-.01em; }
