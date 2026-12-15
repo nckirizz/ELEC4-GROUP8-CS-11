@@ -34,7 +34,7 @@ function draw() {
   const shown = ALL.filter((c) => (!role || c.role === role) && (!q || c.name.toLowerCase().includes(q)));
   $("rows").innerHTML = shown.length ? shown.map((c) =>
     `<tr><td>${esc(c.name)}</td><td>${esc(LABEL[c.role] || c.role)}</td><td>${esc((c.area || []).join(", ") || "-")}</td>
-     <td>${c.phone ? `<a class="call" href="tel:${esc(c.phone.replace(/\s/g, ""))}">${esc(c.phone)}</a>` : '<span class="sub">no number</span>'}</td><td>${c.id !== ME && (OFFICER || c.role === "officer") ? `<a class="small-link" href="/messages?to=${c.id}">&#128172; Message</a>` : ""}</td></tr>`).join("")
+     <td>${c.phone ? `<a class="call" href="tel:${esc(c.phone.replace(/\s/g, ""))}">${esc(c.phone)}</a>` : '<span class="sub">no number</span>'}</td><td>${c.id !== ME && (OFFICER || c.role === "officer") ? `<a class="small-link" href="/messages?to=${c.id}">${CHAT_ICON}Message</a>` : ""}</td></tr>`).join("")
     : '<tr><td colspan="5">No contacts match.</td></tr>';
 }
 $("f-role").addEventListener("change", draw); $("f-q").addEventListener("input", draw);

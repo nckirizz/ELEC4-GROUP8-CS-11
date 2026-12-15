@@ -272,3 +272,6 @@ function setupImport(buttonId, url, columns, onDone) {
     if (data.saved && onDone) onDone();
   });
 }
+
+/* The chat bubble used next to "Message" links and buttons (an emoji looks broken on Windows). */
+const CHAT_ICON = '<svg class="ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>';
