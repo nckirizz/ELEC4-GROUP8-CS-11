@@ -154,6 +154,11 @@ class TestChatIcon(MessagesBase):
         self.assertNotIn("/sms", self.client.get("/").get_data(as_text=True))
         self.assertNotIn('id="chat-badge"', self.client.get("/login").get_data(as_text=True))   # not when logged out
 
+    def test_top_bar_stays_on_one_line(self):
+        css = open("static/app.css", encoding="utf-8").read()
+        self.assertIn(".nav-in { max-width:1120px;", css)            # same width as the page, so the edges line up
+        self.assertIn("flex-wrap:nowrap", css.split(".nav-in {")[1].split("}")[0])
+
 
 class TestSampleChats(unittest.TestCase):
     def test_seed_has_chats_and_one_unread_for_officer01(self):

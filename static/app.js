@@ -136,7 +136,8 @@ function enableSort(table, defaults) {
    Rows are only hidden (the class pg-off), never removed, so sorting, filters and the Excel
    download still see every record. A row with the class pg-child (an expandable details row)
    stays with the row above it. When the page redraws the rows, the pager starts again at page 1
-   if the number of rows changed. Printing shows every row. */
+   if the number of rows changed. Printing shows every row. The table's box keeps the height of
+   a full page, so a short last page does not make the page buttons jump up. */
 const PAGE_SIZE = 10;
 
 function paginate(table, size) {
@@ -147,12 +148,13 @@ function paginate(table, size) {
   bar.className = "pager no-print";
   bar.setAttribute("aria-label", "Table pages");
   (table.closest(".scroll") || table).after(bar);
-  const st = { page: 1, count: -1 };
+  const st = { page: 1, count: -1, full: 0 };
+  const box = table.closest(".scroll");
   const mains = () => [...body.rows].filter((r) => !r.classList.contains("pg-child"));
 
   function render() {
     const rows = mains(), total = rows.length, pages = Math.max(1, Math.ceil(total / size));
-    if (total !== st.count) { if (st.count !== -1) st.page = 1; st.count = total; }
+    if (total !== st.count) { if (st.count !== -1) st.page = 1; st.count = total; st.full = 0; }
     st.page = Math.min(Math.max(1, st.page), pages);
     const start = (st.page - 1) * size, end = start + size;
     let off = false, i = -1;
@@ -160,6 +162,14 @@ function paginate(table, size) {
       if (!r.classList.contains("pg-child")) { i += 1; off = total > size && (i < start || i >= end); }
       r.classList.toggle("pg-off", off);
     });
+    if (box) {
+      // Remember how tall a full page is and keep the box at least that tall on every page.
+      box.style.minHeight = "";
+      if (total > size && Math.min(size, total - start) === size && box.offsetHeight) {
+        st.full = Math.max(st.full, box.offsetHeight);
+      }
+      if (total > size && st.full) box.style.minHeight = st.full + "px";
+    }
     if (total <= size) { bar.hidden = true; bar.innerHTML = ""; return; }
     bar.hidden = false;
     const nums = [];

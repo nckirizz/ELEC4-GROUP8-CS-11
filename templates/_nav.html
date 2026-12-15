@@ -45,7 +45,7 @@
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><circle cx="8" cy="10.5" r="1.4" fill="#16994a"/><circle cx="12" cy="10.5" r="1.4" fill="#16994a"/><circle cx="16" cy="10.5" r="1.4" fill="#16994a"/></svg>
           <span class="chat-badge" id="chat-badge" hidden>0</span>
         </a>
-        <span class="who-text"><b id="who">{{ session.get("name") }}</b> &middot; {{ role_label }}</span>
+        <span class="who-text" title="{{ session.get('name') }} ({{ role_label }})"><b id="who">{{ session.get("name") }}</b><span class="role">{{ role_label }}</span></span>
         <button id="logout" type="button">Log out</button>
       {% else %}
         <a class="btn" href="/login">Log in</a>

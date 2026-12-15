@@ -304,7 +304,7 @@ The purok names and counts are made up for the demo (Lingayen's real purok lists
 python -m unittest discover -s tests -v
 ```
 
-234 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script, the Excel export and import, the weather service (the outside call is mocked with `unittest.mock.patch`: success, refusal, timeout, cache), the messages (who may message whom, unread counts, reminders and late-route messages once a day), the System tests page and the one-theme rule. `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
+235 tests cover every pipeline stage and rule class, the custom exceptions, every API endpoint (success, validation errors, wrong role, not logged in), the pages, the report maths, the seed script, the Excel export and import, the weather service (the outside call is mocked with `unittest.mock.patch`: success, refusal, timeout, cache), the messages (who may message whom, unread counts, reminders and late-route messages once a day), the System tests page and the one-theme rule. `tests/contract.py` holds the shared checks that are also run against the AI-slop version.
 
 The saved output is `docs/test-results.txt`, made with the command from the requirements:
 
