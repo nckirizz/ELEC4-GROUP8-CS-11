@@ -127,6 +127,7 @@ class TestPagesOfTen(unittest.TestCase):
         js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("const PAGE_SIZE = 10;", js)
         self.assertIn("const pager = paginate(table);", js)           # enableSort adds the pager
+        self.assertIn('box.style.minHeight = st.full + "px"', js)      # a short last page keeps the full height
         self.assertIn("tr.pg-off", (ROOT / "static" / "app.css").read_text(encoding="utf-8"))
         for name in ("collections", "violations", "contacts", "users", "barangays", "routes", "tests"):
             self.assertIn("enableSort(", (ROOT / "templates" / f"{name}.html").read_text(encoding="utf-8"), name)

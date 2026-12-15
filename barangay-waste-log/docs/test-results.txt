@@ -149,6 +149,10 @@ test_login_needed (test_messages.TestChat.test_login_needed) ... ok
 test_send_read_and_reply (test_messages.TestChat.test_send_read_and_reply) ... ok
 test_text_is_never_html (test_messages.TestChat.test_text_is_never_html) ... ok
 test_every_page_has_the_icon_and_badge (test_messages.TestChatIcon.test_every_page_has_the_icon_and_badge) ... ok
+test_top_bar_stays_on_one_line (test_messages.TestChatIcon.test_top_bar_stays_on_one_line) ... /home/claude/barangay-waste-log/tests/test_messages.py:158: ResourceWarning: unclosed file <_io.TextIOWrapper name='static/app.css' mode='r' encoding='utf-8'>
+  css = open("static/app.css", encoding="utf-8").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
 test_late_routes_get_one_message_a_day (test_messages.TestRouteMessages.test_late_routes_get_one_message_a_day) ... ok
 test_only_officers_send_bulk_messages (test_messages.TestRouteMessages.test_only_officers_send_bulk_messages) ... ok
 test_reminders_list_each_collectors_routes_once (test_messages.TestRouteMessages.test_reminders_list_each_collectors_routes_once) ... ok
@@ -249,6 +253,6 @@ test_logged_in_gets_200_even_when_open_meteo_is_down (test_weather.TestWeatherAp
 test_needs_login (test_weather.TestWeatherApi.test_needs_login) ... ok
 
 ----------------------------------------------------------------------
-Ran 234 tests in 24.451s
+Ran 235 tests in 32.191s
 
 OK
